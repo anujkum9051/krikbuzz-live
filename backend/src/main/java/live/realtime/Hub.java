@@ -37,7 +37,13 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
 
   public void afterConnectionEstablished(WebSocketSession s) throws Exception {
     var params = UriComponentsBuilder.fromUri(s.getUri()).build().getQueryParams();
-    long since = Long.parseLong(params.getFirst("since") == null ? "0" : params.getFirst("since"));
+    long since;
+    try {
+      since = Long.parseLong(params.getFirst("since") == null ? "0" : params.getFirst("since"));
+    } catch (NumberFormatException e) {
+      s.close(CloseStatus.BAD_DATA);
+      return;
+    }
     var q = new ArrayBlockingQueue<String>(512);
     long end;
     synchronized (engine) {

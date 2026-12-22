@@ -1,0 +1,39 @@
+name: Verify Krikbuzz
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: mvn -B -f backend/pom.xml package
+      - run: npm --prefix frontend ci && npm --prefix frontend run build
+      - run: node tests/restart.mjs
+      - name: Run against ephemeral MongoDB
+        run: |
+          export JWT_SECRET=$(openssl rand -hex 48)
+          export ADMIN_EMAIL=qa@example.test
+          export ADMIN_PASSWORD=$(openssl rand -hex 24)
+          java -jar backend/target/krikbuzz-live.jar > "$RUNNER_TEMP/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/api/health
+          node tests/live.mjs
+          node tests/cycle.mjs

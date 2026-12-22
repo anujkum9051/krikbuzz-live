@@ -20,3 +20,13 @@ At one event per 2.5 seconds, a single instance must deliver about 40,000 copies
 
 Keep one elected scoring writer. Publish compact ordered deltas to a durable stream. Distribute WebSocket connections across gateways that subscribe to the stream and recover gaps from storage. Cache recent replay pages, rate-limit reconnects with jitter, and send full snapshots only at join or periodic checkpoints. Move moderation and leaderboards into bounded workers and use distributed atomic rate limits. Track event age, dropped connections, queue depth and database latency under regional load. Redis fan-out is future work.
 
+
+
+## Extra demonstrations after the audit
+
+- For an actual ordering proof, open backend/src/test/java/live/realtime/ReplayTest.java. It pauses the first replay query, injects two live balls and verifies the writer emits nothing until replay is released. It then checks 1, 2, 3 in order.
+- Open backend/src/test/java/live/ai/GroundingTest.java. The fake completion is intentionally invalid and contains 999999. The answer falls back to Java facts. Explain that this proves output handling only. Demonstrate a real Groq label separately when a test key is available.
+- Show the limits in Budget.java. Explain why a 24-ball-per-minute simulation exceeds a provider allowance of ten requests per minute. The fan still receives the factual line immediately.
+- On a configured HTTPS deployment, sign in, enable wicket alerts and allow the browser prompt. Wait for an actual wicket. Tap the notification to return to the match. Disable alerts after the demo. Without sender credentials and permission describe it as an unverified integration.
+- For the restart demo use a dedicated test database. Run tests/restart.mjs with MONGO_PORT set to the local Mongo port. The test compares the snapshot and latest persisted ball across two Java processes. Do not interrupt the competition server.
+

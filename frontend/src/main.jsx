@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Zap, Wifi } from "lucide-react";
 import Auth from "./components/Auth";
+import WicketAlerts from "./features/WicketAlerts";
 import Dashboard from "./pages/Dashboard";
 import { api, match } from "./services/api";
 import { useLive } from "./hooks/useLive";
@@ -48,6 +49,7 @@ function App() {
           </div>
           <p>Watch every ball. Call the next over.</p>
         </div>
+        {user && <WicketAlerts />}
         {user?.role === "ADMIN" && (
           <section>
             Match desk{" "}

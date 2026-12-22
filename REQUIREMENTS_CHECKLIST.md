@@ -11,6 +11,39 @@ Status describes local evidence only. Marks remain for the judges to determine.
 | Chat · 10 | Chat, Groq. Persistent recent history, names, rolling limit, moderation before publication. | Rejection and limit passed locally. Provider path unverified. |
 | AI · 18 | Groq, Facts, Summaries. Constrained commentary, fact selection, moderation, cache, cooldown and fallback. | Verified local facts and fallback only. Provider quality, response format and competition acceptance of constrained generation remain open. |
 | Engineering · 15 | React dashboard doubles as landing page. Live totals, over, scorecards, account dialog, predictions, chat, rankings, Ask, admin, loading and connection states. | Production build, Chrome signup, Ask, scorecard, 375px width and offline reload passed. No formal accessibility audit. |
-| Bonus | Three-line innings highlights, browser dictation, PWA offline scorecard. | Two fallback summaries and offline reload passed. Microphone and Groq ranking untested. No push or Redis. |
+| Bonus | Three-line innings highlights, browser dictation, PWA offline scorecard. | Two fallback summaries and offline reload passed. Microphone and Groq ranking untested. Optional wicket push implemented and signing tested. No live delivery or Redis. |
 | Deployment | Dockerfiles, Compose, Railway and Vercel settings, environment templates and local Git. | Docker unavailable. No remote publication, Atlas connection, live uptime guarantee or submission. |
+
+
+
+## Second audit · detailed release decision
+
+This table supersedes the original summary. Tested means observed on this workstation unless a different environment is stated. The 100-point headings are categories, not a self-awarded score. No organizer attachment was available for schema comparison.
+
+| Mandatory requirement | Evidence | Status and gap |
+|---|---|---|
+| Auth 10 · signup, login, hashed passwords, JWT, user envelope, FAN/ADMIN and unique emails | Auth, Security and Users. API registration, login, duplicate, bad password and injected role | Passed. BCrypt cost 11 and expiry inspected in code. |
+| Protected writes and admin control | public.mjs checks 401. live.mjs tests fan 403 and admin pause, step and resume | Passed locally. Production bootstrap and token rotation remain unverified. |
+| Simulator 12 · teams, innings, legal balls, runs, strike, extras, wickets and figures | Cricket and EngineTest plus cycle.mjs | Passed for covered cases. Player figures and rotation reviewed. No exhaustive cricket-law validation. |
+| Score, target, result, rate, restart and demo ID | Run through result, cycle change, monotonic seq and innings recap | Passed. Approximately 2.5 seconds plus tick work. |
+| Durable state and history | Reopened Mongo with two JVM processes, compared score and latest ball | Local pass. Atlas pending. |
+| WebSockets 20 · native, 50 clients, ordered events under one second | Two additional local 200-observation runs and public.mjs | Passed locally. No hosted latency guarantee. |
+| Replay buffer, duplicates, reconnect, cursor and status | ReplayTest pauses history while new events arrive. live.mjs compares replay to HTTP. useLive rejects old seq and reconnects on gaps. | Server and cursor tests passed. Client logic reviewed. Network loss under prolonged load untested. |
+| Save before broadcast, AI independence | EngineTest verifies call order. Hub priority, bounded executor and timeouts inspected. | Order tested. No slow live provider measured. |
+| Predictions 15 · authenticated buckets, first-delivery lock, duplicate rejection and points | Concurrent 200/409, late fan 409, three users and winning total 10 | Passed. Conditional null-point update and compound index reviewed. Confirm partial-over rule. No forced crash mid-settlement. |
+| Chat 10 · persistence, identity, time, live delivery, five in ten seconds | GET history and WebSocket counts, invalid input checks in code, sixth post 429 | Passed for tested cases. No cross-instance rate limiter. |
+| Moderation, 422 and rejected-message exclusion | Local abuse rule and accepted-message counts | Local pass. Genuine AI decisions unverified. |
+| AI 18 · commentary, Ask, moderation, facts | Groq calls and deterministic Java facts. GroundingTest rejects invalid result. tests/provider.mjs requires live labels. | Integrated. Only fallback and controlled outputs tested. Constrained commentary and fact ranking need organizer review. |
+| Cache, bounds, rate limits, injection and timeout | BudgetTest, GroundingTest, provider client inspection | Rolling caps, cooldown and invalid text tested. No live 429, queue saturation or timeout experiment. |
+| UX and quality 15 · landing dashboard, auth, score, over, commentary, scorecards, prediction, standings, chat, Ask and admin | Chrome signup, scorecard, Ask, 375px and offline reload. Other controls reviewed and APIs tested. | Partial browser coverage. Dashboard doubles as landing. Loading uses a pulsing placeholder. No accessibility certification, exhaustive button matrix or real phone run. |
+| Required API shapes | MatchApi, Auth, Chat, Picks, Groq and Hub against prompt, tests/live.mjs and tests/public.mjs | Local contracts exercised. Deployed and exact official schemas unverified. |
+| Shipping and availability | Git, Dockerfiles, Compose, provider settings, CI workflow, step-by-step guide | Prepared only. No GitHub remote, Atlas, public release, cloud CI, billing or uptime verification. |
+
+### Bonus status
+
+- Summaries persisted with three fallback facts for each innings. Real Groq ranking remains unverified.
+- Voice control filled the question in Chrome using a simulated SpeechRecognition callback. No microphone or recognition provider tested.
+- Offline scorecard passed with the production service worker.
+- Push sender, subscription route, opt-in UI and worker implemented. Signing and endpoint filtering tested. Physical delivery remains unverified.
+- Redis fan-out missing by design until distributed simulation and locking can be tested safely.
 

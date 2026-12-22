@@ -47,9 +47,9 @@ public class Game {
       for (String n :
           (f == g.first
                   ? "A Kale,R Shah,V Patil,D Singh,M Ali,S Yadav,P Desai,N Rao,J Khan,T Kulkarni,K"
-                        + " Bose"
+                      + " Bose"
                   : "R Mehra,S Kapoor,A Malik,H Jain,V Gill,D Verma,Y Batra,I Roy,B Kumar,F Ahmed,L"
-                        + " Sharma")
+                      + " Sharma")
               .split(",")) {
         var p = new Player();
         p.name = n;

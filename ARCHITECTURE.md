@@ -29,9 +29,21 @@ Chat validation runs before insert. A synchronized rolling-window count uses sto
 
 Facts.lines reads persisted score snapshots. Java computes totals, tied top scorers, wickets, boundaries, current rate and chase facts. Groq receives user text as data, with instructions to return fact keys. Unknown keys trigger keyword fallback. A valid selection can still be irrelevant, but the answer text comes entirely from server facts. Commentary accepts a constrained opening followed by the exact deterministic delivery text. Summary generation requests three distinct ranked keys. Chat moderation adds a local abuse filter and accepts SAFE or BLOCK. Network failure falls back to local filtering, which cannot catch every language or evasion. AI labels reflect actual accepted output.
 
-Groq uses four workers, a 12-task queue, 2.8 second HTTP timeout, 3.2 second future deadline, a 256-entry bounded cache and a 60 second cooldown on HTTP 429. Commentary runs after broadcast. A chat request waits for its moderation verdict and Ask uses an asynchronous response. No Groq work is required for scoring. Prompts and chat text can leave the system when the provider is enabled. Avoid sensitive input.
+Groq uses four workers, a 12-task queue, 2.8 second HTTP timeout, 3.2 second future deadline, a 256-entry bounded cache and a provider-aware cooldown on HTTP 429. Commentary runs after broadcast. A chat request waits for its moderation verdict and Ask uses an asynchronous response. No Groq work is required for scoring. Prompts and chat text can leave the system when the provider is enabled. Avoid sensitive input.
 
 ## Security
 
 Security.java configures stateless bearer JWT verification, exact browser origin, BCrypt cost 11 and SCOPE_ADMIN on simulation writes. Tokens expire after 12 hours. Signup uses a narrow DTO and rejects unknown fields. Admin initialization refuses an existing fan account. Changing bootstrap variables does not update an existing account. Logout clears sessionStorage. A stolen token remains valid until expiry or signing key rotation. Serve over HTTPS, protect against XSS and add ingress limits on signup, login, Ask and socket joins. Public display names are not authenticated identities. The application never renders user HTML.
+
+
+
+## Audit changes
+
+Budget.java tracks rolling minute and 24-hour request windows inside the JVM. Background commentary and summaries have a combined sublimit of half the configured allowance, rounded down with a minimum of one if the overall limit allows. The default caps are 10 RPM and 100 RPD. This preserves headroom for fan requests but cannot provide continuous free AI. All provider calls share a cooldown after 429. Retry-After integer seconds are bounded from one second to one day with 60 seconds as the fallback. Provider token limits can stop generation earlier. Counters reset on process restart and do not track other users of the provider account. A queue timeout does not guarantee cancellation of an HTTP request already in flight.
+
+Hub rejects malformed cursors with a bad-data close. An additional balls index supports pending-prediction recovery by cycle, innings and over in descending sequence order. FIRST_TICK_MS controls initial scheduling separately from the recurring interval and defaults to 2500.
+
+Wickets.java supports opt-in, empty-body Web Push. The server derives the public P-256 application key from a private JWK. It signs a short-lived ES256 VAPID token for the exact push-service origin. Browser subscriptions use the [Push API](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe) and [VAPID](https://www.rfc-editor.org/rfc/rfc8292). No chat content or personal metadata goes in the notification. A bounded background worker handles deliveries. HTTPS-only destinations are limited to FCM, Mozilla and Apple endpoints. Redirects are disabled. Each account can register four endpoints. Expired subscriptions returning 404 or 410 are removed. Do not expose the wicket_subscriptions collection, since the endpoint URLs are sensitive. Slow pushes may expire or be dropped. The browser service worker receives a push and displays a generic wicket alert.
+
+Redis was deferred. Adding pub/sub alone would let multiple schedulers contend for one match and bypass per-process locking. Before horizontal deployment implement fenced leadership and distributed atomic admission for predictions and chat, then test failover and replay.
 

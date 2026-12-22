@@ -24,7 +24,7 @@ public class Engine {
     return mapper.convertValue(game, Game.class);
   }
 
-  @Scheduled(fixedDelayString = "${TICK_MS:2500}", initialDelay = 2500)
+  @Scheduled(fixedDelayString = "${TICK_MS:2500}", initialDelayString = "${FIRST_TICK_MS:2500}")
   public synchronized void tick() {
     if (!game.paused) step();
   }

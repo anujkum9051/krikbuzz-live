@@ -1,4 +1,4 @@
-# Local verification · December 22, 2026
+# Initial local verification · December 22, 2026
 
 Windows, Amazon Corretto 21.0.13.1, Maven 3.9.12, Spring Boot 3.5.7, Node 24.14, MongoDB Community 8.0.12 and headless Chrome. The workstation test used loopback MongoDB on port 27189. The release preview uses API port 8088 and frontend port 5188. No provider secrets were used.
 
@@ -40,4 +40,18 @@ Package before launching the JAR, especially on Windows. Set TEST_URL for a non-
 Automatic Mockito agent attachment stalled in the sandbox. Surefire now preloads the agent. A locked Windows JAR blocked one rebuild. The release uses krikbuzz-live.jar. An early preview check ran during startup. An offline reload failed because cached static files varied by request headers. The public static cache now ignores Vary on network failure. Online and offline checks passed on retry.
 
 Docker, cloud hosts, Atlas, real Groq, microphone permission, multi-day load, real device testing and official schema compliance remain unverified. No score or uptime is guaranteed.
+
+
+
+## Second audit · December 22, 2026
+
+- Maven packaged the updated JAR. Nine tests, zero failures, errors or skips. New tests cover Groq minute/day reserve logic and Retry-After, verified-answer selection and rejection of a fictitious numeric response, deterministic replay buffering, and ES256 verification of a Web Push request using an ephemeral key. The first quota test exposed incorrect accounting of foreground calls against the background allowance. Fixed and rerun.
+- Production Vite build passed, 1,581 modules, 240.52 kB JavaScript and 9.45 kB CSS. The earlier sizes in this document describe the original release.
+- tests/live.mjs passed before and after adding alerts. Each run used 50 sockets receiving four consecutive balls. The first run measured 26 ms p95 and 27 ms maximum. The final run measured 63 ms p95 and 65 ms maximum. No gaps or duplicates were observed. This is loopback evidence only.
+- API passes included registration, duplicate rejection, attempted role assignment, good and bad passwords, fan and admin authorization, chat counts, fallback 422, rolling 429, competing prediction requests, locking, ten-point winner and fallback questions covering all required categories. tests/public.mjs passed on localhost for health, match, history, chat and leaderboard reads, four anonymous write denials and three live deliveries.
+- tests/cycle.mjs recorded Delhi winning by two wickets, a new cycle at sequence 1135 and two stored summaries with three lines each. Outcomes are stochastic.
+- Browser test exited 0. Chrome signup, scorecard, simulated voice input, fallback Ask, 375 px width and offline reload passed. Expected network errors occur after deliberately disconnecting the browser.
+- The first expanded restart test timed out on the second boot. The startup allowance was increased and first-tick timing made configurable. On rerun the saved local snapshot and latest ball both matched after a fresh JVM start. The Atlas test uses the same comparisons with an isolated database, but has not been run.
+- PowerShell parsed all four setup and launch scripts without syntax errors. This does not verify cloud authentication. The public push config returned an empty key as expected in the local preview. No permission prompt, real push or paid calls were triggered.
+- Unexecuted checks include live Groq tests/provider.mjs, Atlas persistence, Docker images, GitHub Actions and hosted endpoint and latency checks. No external account credentials were present. Follow DEPLOYMENT.md to run these independently.
 

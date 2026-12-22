@@ -49,3 +49,21 @@ No official attachment was available. The JSON envelopes, field names, auth on A
 
 See [architecture](ARCHITECTURE.md), [deployment](DEPLOYMENT.md), [walkthrough](WALKTHROUGH.md), [test evidence](TEST_RESULTS.md), [requirements](REQUIREMENTS_CHECKLIST.md) and [handoff](PROGRESS.md).
 
+
+
+## Audit update
+
+Start with the [verified requirement matrix](REQUIREMENTS_CHECKLIST.md) and [test record](TEST_RESULTS.md). Local verification and cloud verification are separate. Run the commands from this folder. The original Windows shortcut needs this workspace's existing tools and private settings. On a fresh checkout use the portable instructions above.
+
+| Task | Entry point |
+|---|---|
+| Set up free accounts and hosting | [Click-by-click guide](DEPLOYMENT.md#click-by-click-setup-for-a-beginner) |
+| Save test credentials locally | .\Configure-Cloud.ps1 on Windows, optionally with -Provider Atlas or -Provider Groq |
+| Check a dedicated Atlas database | .\Verify-Cloud.ps1 Atlas |
+| Test the real provider against synthetic data | .\Verify-Cloud.ps1 Groq |
+| Check public contract and authorization | Set TEST_URL to the backend origin, then node tests/public.mjs |
+| Enable optional wicket pushes | node tests/create-push-key.mjs and configure VAPID_JWK and VAPID_CONTACT on the backend |
+| Continuous integration | .github/workflows/verify.yml with isolated MongoDB |
+
+Additional public GET /api/matches/demo/wickets returns publicKey. An empty key means alerts are disabled. Authenticated POST on the same path accepts endpoint and enabled and returns enabled. The browser handles permission and subscription. Do not commit .private or publish credentials. The production frontend never needs the Groq key or MongoDB URI.
+

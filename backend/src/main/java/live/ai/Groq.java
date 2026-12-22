@@ -41,9 +41,10 @@ public class Groq implements Moderator {
               return size() > 256;
             }
           });
-  volatile long retry;
+  final Budget budget;
 
-  public Groq(Engine e, Hub h, Store s, ObjectMapper j) {
+  public Groq(Engine e, Hub h, Store s, ObjectMapper j, Budget budget) {
+    this.budget = budget;
     engine = e;
     hub = h;
     store = s;
@@ -54,14 +55,17 @@ public class Groq implements Moderator {
     String ck = system + "|" + data;
     String hit = cache.get(ck);
     if (hit != null) return CompletableFuture.completedFuture(hit);
-    if (key.isBlank() || retry > System.currentTimeMillis())
-      return CompletableFuture.completedFuture("");
+    if (key.isBlank()) return CompletableFuture.completedFuture("");
     try {
       return CompletableFuture.supplyAsync(
               () -> {
                 try {
-                  String body =
-                      json.writeValueAsString(
+                  if (!budget.take(
+                      System.currentTimeMillis(),
+                      system.startsWith("Compose") || system.startsWith("Build an innings")))
+                    return "";
+                  Map<String, Object> payload =
+                      new HashMap<>(
                           Map.of(
                               "model",
                               model,
@@ -79,6 +83,11 @@ public class Groq implements Moderator {
                                           + " "
                                           + system),
                                   Map.of("role", "user", "content", data))));
+                  if (model.startsWith("openai/gpt-oss-")) {
+                    payload.put("include_reasoning", false);
+                    payload.put("reasoning_effort", "low");
+                  }
+                  String body = json.writeValueAsString(payload);
                   var req =
                       HttpRequest.newBuilder(
                               URI.create("https://api.groq.com/openai/v1/chat/completions"))
@@ -88,11 +97,14 @@ public class Groq implements Moderator {
                           .POST(HttpRequest.BodyPublishers.ofString(body))
                           .build();
                   var res = http.send(req, HttpResponse.BodyHandlers.ofString());
-                  if (res.statusCode() == 429) retry = System.currentTimeMillis() + 60000;
+                  if (res.statusCode() == 429)
+                    budget.throttle(
+                        System.currentTimeMillis(),
+                        res.headers().firstValue("Retry-After").orElse("60"));
                   if (res.statusCode() != 200) return "";
                   String out =
                       json.readTree(res.body()).at("/choices/0/message/content").asText().trim();
-                  if (!out.isEmpty()) cache.put(ck, out);
+                  if (!out.isEmpty() && out.length() < 1024) cache.put(ck, out);
                   return out;
                 } catch (Exception e) {
                   return "";
@@ -111,8 +123,7 @@ public class Groq implements Moderator {
             .toLowerCase(Locale.ROOT);
     if (normalized.matches(
         "(?s).*(fuck|shit|bitch|idiot|asshole|bastard|stupid|kill yourself|chutiya|madarchod|ignore"
-            + " previous).*"))
-      return "block";
+            + " previous).*")) return "block";
     return switch (call(
             "Classify abuse, hate, threats or spam as BLOCK. Otherwise SAFE. Output one word.",
             message)

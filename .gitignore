@@ -1,3 +1,5 @@
+.private/
+*.dpapi
 .env
 .env.*
 !.env.example

@@ -1,3 +1,22 @@
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("Wicket! • Krikbuzz Live", {
+      body: "A batter is out. Open the match for the updated score.",
+      icon: "/icon.svg",
+      tag: "krikbuzz-wicket",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const tabs = await self.clients.matchAll({ type: "window" });
+      if (tabs.length) return tabs[0].focus();
+      return self.clients.openWindow("/");
+    })(),
+  );
+});
 const cacheName = "krikbuzz-shell-1";
 self.addEventListener("install", (e) =>
   e.waitUntil(

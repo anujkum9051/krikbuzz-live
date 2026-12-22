@@ -6,6 +6,13 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text().slice(0, 150));
   });
+  await p.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        this.onresult({ results: [[{ transcript: "How many wickets?" }]] });
+      }
+    };
+  });
   await p.goto(process.env.UI_URL || "http://localhost:5188");
   await p.getByText("Connected", { exact: true }).waitFor({ timeout: 15000 });
   await p.getByText("Mumbai Tide", { exact: false }).first().waitFor();
@@ -19,6 +26,13 @@ try {
   await p.getByLabel("Display name").fill("UI test");
   await p.getByText("Create account").click();
   await p.getByText("Sign out").waitFor();
+  await p.getByRole("button", { name: "Dictate question" }).click();
+  if (
+    (await p.getByLabel("Question", { exact: true }).inputValue()) !==
+    "How many wickets?"
+  )
+    throw Error("Voice UI failed");
+  console.log("Simulated voice callback passed");
   await p.getByText("Top scorer?").click();
   await p.getByLabel("Ask", { exact: true }).click();
   await p.getByText("Factual fallback").waitFor();
