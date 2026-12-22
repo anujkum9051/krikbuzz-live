@@ -1,0 +1,108 @@
+package live.realtime;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.concurrent.*;
+import live.matches.*;
+import live.simulation.Engine;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
+import org.springframework.web.socket.*;
+import org.springframework.web.socket.config.annotation.*;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.util.UriComponentsBuilder;
+
+@Configuration
+@EnableWebSocket
+public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
+  final Engine engine;
+  final Store store;
+  final ObjectMapper json;
+  final Map<WebSocketSession, BlockingQueue<String>> clients = new ConcurrentHashMap<>();
+
+  @Value("${FRONTEND_URL:http://localhost:5173}")
+  String origin;
+
+  public Hub(Engine e, Store s, ObjectMapper j) {
+    engine = e;
+    store = s;
+    json = j;
+  }
+
+  public void registerWebSocketHandlers(WebSocketHandlerRegistry r) {
+    r.addHandler(this, "/ws").setAllowedOrigins(origin);
+  }
+
+  public void afterConnectionEstablished(WebSocketSession s) throws Exception {
+    var params = UriComponentsBuilder.fromUri(s.getUri()).build().getQueryParams();
+    long since = Long.parseLong(params.getFirst("since") == null ? "0" : params.getFirst("since"));
+    var q = new ArrayBlockingQueue<String>(512);
+    long end;
+    synchronized (engine) {
+      end = engine.game.seq;
+      if (!"demo".equals(params.getFirst("matchId")) || since < 0 || since > end) {
+        s.close(CloseStatus.BAD_DATA);
+        return;
+      }
+      clients.put(s, q);
+    }
+    Thread.startVirtualThread(() -> pump(s, q, since, end));
+  }
+
+  void pump(WebSocketSession s, BlockingQueue<String> q, long cursor, long end) {
+    try {
+      while (cursor < end && s.isOpen()) {
+        var page = store.page(cursor, end);
+        if (page.isEmpty()) return;
+        for (var b : page) {
+          s.sendMessage(new TextMessage(json.writeValueAsString(b)));
+          cursor = b.seq();
+        }
+      }
+      while (s.isOpen()) {
+        String msg = q.poll(20, TimeUnit.SECONDS);
+        s.sendMessage(new TextMessage(msg == null ? "{\"type\":\"ping\"}" : msg));
+      }
+    } catch (Exception ignored) {
+    } finally {
+      close(s);
+    }
+  }
+
+  void close(WebSocketSession s) {
+    clients.remove(s);
+    try {
+      s.close();
+    } catch (Exception ignored) {
+    }
+  }
+
+  public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+    clients.remove(s);
+  }
+
+  @EventListener
+  public void control(Game g) {
+    send(Map.of("type", "control", "paused", g.paused));
+  }
+
+  @Order(0)
+  @EventListener
+  public void ball(Ball b) {
+    send(b);
+  }
+
+  public void send(Object event) {
+    try {
+      String msg = json.writeValueAsString(event);
+      clients.forEach(
+          (s, q) -> {
+            if (!q.offer(msg)) Thread.startVirtualThread(() -> close(s));
+          });
+    } catch (Exception ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+}

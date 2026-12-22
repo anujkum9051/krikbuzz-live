@@ -1,0 +1,33 @@
+services:
+  mongo:
+    image: mongo:8
+    volumes:
+      - scores:/data/db
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set a random JWT secret}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/krikbuzz}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    ports: ["127.0.0.1:8080:8080"]
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    ports: ["127.0.0.1:5173:80"]
+volumes:
+  scores:
+

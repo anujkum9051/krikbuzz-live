@@ -1,0 +1,38 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  const p = await browser.newPage();
+  p.on("pageerror", (e) => console.log(e.message));
+  p.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text().slice(0, 150));
+  });
+  await p.goto(process.env.UI_URL || "http://localhost:5188");
+  await p.getByText("Connected", { exact: true }).waitFor({ timeout: 15000 });
+  await p.getByText("Mumbai Tide", { exact: false }).first().waitFor();
+
+  await p.getByRole("button", { name: "Scorecard" }).click();
+  await p.getByText("Batter").first().waitFor();
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("New here?", { exact: false }).click();
+  await p.getByLabel("Email").fill(crypto.randomUUID() + "@example.test");
+  await p.getByLabel("Password").fill(crypto.randomUUID());
+  await p.getByLabel("Display name").fill("UI test");
+  await p.getByText("Create account").click();
+  await p.getByText("Sign out").waitFor();
+  await p.getByText("Top scorer?").click();
+  await p.getByLabel("Ask", { exact: true }).click();
+  await p.getByText("Factual fallback").waitFor();
+  await p.setViewportSize({ width: 375, height: 812 });
+
+  if ((await p.evaluate(() => document.documentElement.scrollWidth)) > 375)
+    throw Error("Mobile overflow");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("LAST SCORE", { exact: false }).waitFor({ timeout: 5000 });
+  await p.getByRole("button", { name: "Scorecard" }).click();
+  await p.getByText("Batter").first().waitFor();
+  console.log("offline card OK");
+} finally {
+  await browser.close();
+}

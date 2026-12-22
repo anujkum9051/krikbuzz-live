@@ -1,0 +1,1 @@
+{"build":{"builder":"DOCKERFILE"},"deploy":{"healthcheckPath":"/api/health","healthcheckTimeout":120,"numReplicas":1,"restartPolicyType":"ON_FAILURE"}}
