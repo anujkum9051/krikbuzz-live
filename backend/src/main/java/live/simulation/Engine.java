@@ -3,6 +3,7 @@ package live.simulation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import live.matches.*;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,8 @@ public class Engine {
   final Store store;
   final ObjectMapper mapper;
   final ApplicationEventPublisher bus;
+
+  public record Recovered(long after, long through) {}
 
   public Engine(Store store, ObjectMapper mapper, ApplicationEventPublisher bus) {
     this.store = store;
@@ -34,7 +37,7 @@ public class Engine {
     else if (action.equals("pause") || action.equals("resume")) {
       var next = copy();
       next.paused = action.equals("pause");
-      store.db.save(next);
+      store.checkpoint(next);
       game = next;
       bus.publishEvent(next);
     } else
@@ -52,9 +55,24 @@ public class Engine {
       next.paused = game.paused;
     } else if (next.first.done) next.innings = 2;
     Ball b = Cricket.play(next, Cricket.draw());
-    store.db.insert(b);
+    try {
+      store.db.insert(b);
+    } catch (DataAccessException failure) {
+      // A competing writer may have won _id, or the insert acknowledgement
+      // may have been lost. Never retry a random outcome under a different ID.
+      long previous = game.seq;
+      var committed = store.restore();
+      if (committed.seq <= previous) throw failure;
+      game = committed;
+      bus.publishEvent(new Recovered(previous, committed.seq));
+      return;
+    }
     game = next;
-    bus.publishEvent(b);
-    store.db.save(next);
+    try {
+      store.checkpoint(next);
+    } finally {
+      // The insert is the commit point. A checkpoint outage cannot undo it.
+      bus.publishEvent(b);
+    }
   }
 }

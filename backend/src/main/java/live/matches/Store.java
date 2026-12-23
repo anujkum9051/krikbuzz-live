@@ -4,8 +4,10 @@ import static org.springframework.data.mongodb.core.query.Criteria.*;
 import static org.springframework.data.mongodb.core.query.Query.*;
 
 import java.util.*;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.ReplaceOptions;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,14 +23,38 @@ public class Store {
         query(where("_id").gt(since).lte(end)).with(Sort.by("_id")).limit(100), Ball.class);
   }
 
+  // A ball and its post-delivery score are one atomic document. The matches
+  // document is a checkpoint and also stores pause/resume between deliveries.
   public Game restore() {
-    var g = db.findById("demo", Game.class);
+    var saved = db.findById("demo", Game.class);
     var last =
         db.findOne(
-            new org.springframework.data.mongodb.core.query.Query()
-                .with(Sort.by("_id").descending()),
+            query(where("_id").gte(1L)).with(Sort.by("_id").descending()).limit(1),
             Ball.class);
-    if (last != null && (g == null || last.seq() > g.seq)) return last.state();
-    return g == null ? Game.fresh() : g;
+    if (last == null || (saved != null && saved.seq > last.seq()))
+      return saved == null ? Game.fresh() : saved;
+
+    var state = last.state();
+    if (state == null) {
+      if (saved != null && saved.seq == last.seq()) return saved;
+      throw new IllegalStateException("Missing score for persisted ball " + last.seq());
+    }
+    // The numeric Mongo _id, not an embedded or stale counter, owns the sequence.
+    state.seq = last.seq();
+    if (saved != null && saved.seq == last.seq()) state.paused = saved.paused;
+    else checkpoint(state);
+    return state;
+  }
+
+  public void checkpoint(Game state) {
+    // A delayed checkpoint must not roll back a newer simulator during a deploy.
+    var filter =
+        query(where("_id").is(state.id).orOperator(where("seq").lte(state.seq), where("seq").is(null)));
+    try {
+      db.replace(filter, state, ReplaceOptions.replaceOptions().upsert(), "matches");
+    } catch (DuplicateKeyException conflict) {
+      var newer = db.findById(state.id, Game.class);
+      if (newer == null || newer.seq <= state.seq) throw conflict;
+    }
   }
 }

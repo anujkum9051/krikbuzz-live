@@ -72,9 +72,9 @@ class EngineTest {
     e.tick();
     assertEquals(100, e.game.seq);
     assertEquals(2, e.game.cycle);
-    var order = inOrder(db, bus);
+    var order = inOrder(db, s, bus);
     order.verify(db).insert(any(Ball.class));
+    order.verify(s).checkpoint(e.game);
     order.verify(bus).publishEvent(any(Ball.class));
-    order.verify(db).save(e.game);
   }
 }

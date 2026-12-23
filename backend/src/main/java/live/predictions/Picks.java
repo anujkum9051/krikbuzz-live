@@ -101,8 +101,7 @@ public class Picks {
     }
   }
 
-  @org.springframework.context.event.EventListener(
-      org.springframework.boot.context.event.ApplicationReadyEvent.class)
+  @EventListener({org.springframework.boot.context.event.ApplicationReadyEvent.class, Engine.Recovered.class})
   public void recover() {
     for (var p : store.db.find(query(where("points").is(null)), Pick.class)) {
       var last =

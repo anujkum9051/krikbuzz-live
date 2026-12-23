@@ -100,6 +100,20 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
     send(b);
   }
 
+  // Backfill connected sockets without triggering duplicate push alerts or AI jobs.
+  @EventListener
+  public void recovered(Engine.Recovered gap) {
+    long cursor = gap.after();
+    while (cursor < gap.through()) {
+      var page = store.page(cursor, gap.through());
+      if (page.isEmpty()) throw new IllegalStateException("Missing delivery after " + cursor);
+      for (Ball b : page) {
+        send(b);
+        cursor = b.seq();
+      }
+    }
+  }
+
   public void send(Object event) {
     try {
       String msg = json.writeValueAsString(event);
