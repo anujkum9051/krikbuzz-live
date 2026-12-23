@@ -56,6 +56,7 @@ public class Picks {
   @PostMapping("/predictions")
   Pick predict(@RequestBody Bet b, @AuthenticationPrincipal Jwt jwt) {
     synchronized (engine) {
+      engine.synchronizeHead();
       Game g = engine.game;
       if (b.cycle != g.cycle
           || b.innings != (g.first.done ? 2 : 1)
@@ -97,7 +98,7 @@ public class Picks {
                     .is(null)),
             Update.update("points", bucket.equals(winner) ? 10 : 0),
             Pick.class);
-      hub.send(Map.of("type", "leaderboard", "rows", leaders()));
+      hub.send(Map.of("type", "leaderboard", "rows", leaders(), "seq", b.seq()));
     }
   }
 

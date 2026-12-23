@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import live.matches.*;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -27,13 +26,27 @@ public class Engine {
     return mapper.convertValue(game, Game.class);
   }
 
-  @Scheduled(fixedDelayString = "${TICK_MS:2500}", initialDelayString = "${FIRST_TICK_MS:2500}")
+  public synchronized void synchronizeHead() {
+    var latest = store.restore();
+    if (latest.seq < game.seq) return;
+    long previous = game.seq;
+    boolean changed = game.paused != latest.paused;
+    game = latest;
+    if (previous < latest.seq) bus.publishEvent(new Recovered(previous, latest.seq));
+    if (changed) bus.publishEvent(latest);
+  }
+
   public synchronized void tick() {
     if (!game.paused) step();
   }
 
   public synchronized Game control(String action) {
-    if (action.equals("step")) step();
+    if (action.equals("step")) {
+      if (!game.paused)
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT, "Pause before stepping");
+      step();
+    }
     else if (action.equals("pause") || action.equals("resume")) {
       var next = copy();
       next.paused = action.equals("pause");

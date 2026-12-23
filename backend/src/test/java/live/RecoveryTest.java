@@ -89,6 +89,32 @@ class RecoveryTest {
 
   @Test
   @EnabledIfSystemProperty(named = "recovery.mongoPort", matches = "[0-9]+")
+  void overlappingSchedulersShareOneDeadlineAndNeverCatchUpInBursts() throws Exception {
+    try (var client = MongoClients.create("mongodb://127.0.0.1:" + System.getProperty("recovery.mongoPort"))) {
+      var mongo = new MongoTemplate(client, "clock_" + UUID.randomUUID().toString().replace("-", ""));
+      var storage = new Store(mongo);
+      var first = new Engine(storage, json, bus);
+      var second = new Engine(storage, json, bus);
+      var a = new DeliveryClock(first, storage, 500);
+      var b = new DeliveryClock(second, storage, 500);
+      a.pulse();
+      b.pulse();
+      assertEquals(1, first.game.seq);
+      assertEquals(1, second.game.seq);
+      Thread.sleep(1100);
+      b.pulse();
+      a.pulse();
+      b.pulse();
+      assertEquals(2, first.game.seq);
+      assertEquals(2, second.game.seq);
+      assertEquals(2, mongo.getCollection("balls").countDocuments());
+      assertThrows(org.springframework.web.server.ResponseStatusException.class,
+          () -> first.control("step"));
+    }
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "recovery.mongoPort", matches = "[0-9]+")
   void realMongoCollisionAndRestart() {
     String port = System.getProperty("recovery.mongoPort");
     try (var client = MongoClients.create("mongodb://127.0.0.1:" + port)) {

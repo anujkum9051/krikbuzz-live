@@ -91,7 +91,7 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
 
   @EventListener
   public void control(Game g) {
-    send(Map.of("type", "control", "paused", g.paused));
+    send(Map.of("type", "control", "paused", g.paused, "seq", g.seq));
   }
 
   @Order(0)

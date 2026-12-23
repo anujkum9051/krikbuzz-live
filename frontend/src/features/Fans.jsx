@@ -46,7 +46,7 @@ function useAction(path) {
     error: error ? <p role="alert">{error}</p> : null,
   };
 }
-function Predict({ g, connected }) {
+function Predict({ g, connected, catchingUp }) {
   const { user } = useContext(Session);
   const over = next(g),
     innings = g.first.done ? 2 : 1;
@@ -86,7 +86,7 @@ function Predict({ g, connected }) {
               <button
                 key={bucket}
                 aria-pressed={pick === bucket}
-                disabled={busy || !!saved || !connected}
+                disabled={busy || !!saved || !connected || catchingUp}
                 onClick={() => choose({ target, owner: user?.id, bucket })}
               >
                 {bucket.replace("-", "–")}
@@ -96,7 +96,9 @@ function Predict({ g, connected }) {
           </div>
           <button
             className="primary full"
-            disabled={!!saved || busy || !connected || (!pick && !!user)}
+            disabled={
+              !!saved || busy || !connected || catchingUp || (!pick && !!user)
+            }
             onClick={() => {
               if (!user || pick)
                 send({ cycle: g.cycle, innings, over, bucket: pick }, () =>
@@ -113,6 +115,8 @@ function Predict({ g, connected }) {
               "Saving…"
             ) : !connected ? (
               "Waiting for connection"
+            ) : catchingUp ? (
+              "Catching up…"
             ) : !user ? (
               "Log in to predict"
             ) : (
@@ -380,11 +384,11 @@ function Leaders({ rows }) {
     </section>
   );
 }
-export function Fans({ game, rows, chat, status }) {
+export function Fans({ game, rows, chat, status, catchingUp }) {
   const connected = status === "Connected";
   return (
     <aside>
-      <Predict g={game} connected={connected} />
+      <Predict g={game} connected={connected} catchingUp={catchingUp} />
       <Ask g={game} />
       <Chat chat={chat} connected={connected} />
       <Leaders rows={rows} />

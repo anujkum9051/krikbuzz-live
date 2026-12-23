@@ -116,15 +116,16 @@ function Header({ user, save, login, status }) {
     </header>
   );
 }
-function Admin({ game, setGame }) {
+function Admin({ game, catchingUp, status }) {
   const [pending, set] = useState(false),
     [error, warn] = useState("");
   async function control(action) {
     set(true);
     warn("");
     try {
-      const updated = await api(match + "/simulate", { action });
-      setGame((old) => (old && old.seq > updated.seq ? old : updated));
+      // Control and delivery events share the ordered socket. An HTTP response
+      // can arrive sooner and must never advance the scoreboard on its own.
+      await api(match + "/simulate", { action });
     } catch (e) {
       warn(e.message);
     } finally {
@@ -142,6 +143,9 @@ function Admin({ game, setGame }) {
             key={action}
             disabled={
               pending ||
+              catchingUp ||
+              status !== "Connected" ||
+              (action === "step" && !game?.paused) ||
               (action === "pause" && game?.paused) ||
               (action === "resume" && !game?.paused)
             }
