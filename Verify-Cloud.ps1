@@ -3,6 +3,10 @@ $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $jdk=Get-ChildItem ../../work -Filter 'jdk21*' -Directory -ErrorAction SilentlyContinue|Select-Object -First 1
 if ($jdk){$env:Path="$($jdk.FullName)\bin;$env:Path"}
+if ($Provider -eq 'Atlas' -and (Test-Path .private/cloud.running)){
+ throw 'Stop the running cloud simulator before the two-process recovery test.'
+}
+$env:JAVA_TOOL_OPTIONS='-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -Xmx384m'
 $secret=Get-Content ".private/$Provider.dpapi" | ConvertTo-SecureString
 try {
  if ($Provider -eq 'Atlas'){

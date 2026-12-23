@@ -1,182 +1,420 @@
 import React, { useState } from "react";
+import {
+  Activity,
+  ChartNoAxesColumn,
+  Table2,
+  Radio,
+  Sparkles,
+  Filter,
+  ChevronDown,
+} from "lucide-react";
 import { current, overs } from "../utils/score";
-import { Radio, ChartNoAxesColumn, ChevronRight } from "lucide-react";
 import { Fans } from "../features/Fans";
-function Card({ team: t, bowl }) {
+import Stadium from "../components/Stadium";
+import Crest from "../components/Crest";
+const rate = (runs, balls) => (balls ? ((6 * runs) / balls).toFixed(2) : "—");
+const strike = (p) => (p.balls ? ((100 * p.runs) / p.balls).toFixed(1) : "—");
+const runs = (n) => n + " run" + (n === 1 ? "" : "s");
+function Delivery({ code }) {
   return (
-    <section className="overflow-auto">
-      <h2>
-        {t.team} · {t.runs}/{t.wickets}
-      </h2>
-      <table>
-        <thead>
-          <tr>
-            {["Batter", "R", "B", "4s", "6s", "SR"].map((x) => (
-              <th key={x}>{x}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {t.players.map((p, i) => (
-            <tr key={p.name}>
-              <td>
-                {p.name}{" "}
-                {p.out ? " · out" : i === t.striker && !t.done ? "*" : ""}
-              </td>
-              <td>{p.runs}</td>
-              <td>{p.balls}</td>
-              <td>{p.fours}</td>
-              <td>{p.sixes}</td>
-              <td>{p.balls ? ((100 * p.runs) / p.balls).toFixed(1) : "–"}</td>
-            </tr>
+    <span
+      className={"ball b" + code}
+      title={
+        { Wd: "Wide", Nb: "No-ball", W: "Wicket", 0: "Dot ball" }[code] ||
+        runs(code)
+      }
+    >
+      {code === "0" ? "•" : code}
+    </span>
+  );
+}
+function Board({ g, status }) {
+  const f = current(g),
+    remaining = 120 - g.second.legal,
+    required = Math.max(0, g.target - g.second.runs);
+  const message =
+    g.result ||
+    (g.target
+      ? g.second.team +
+        " need " +
+        runs(required) +
+        " from " +
+        remaining +
+        " ball" +
+        (remaining === 1 ? "" : "s")
+      : g.first.team + " batting first");
+  const stage =
+    status !== "Connected"
+      ? "LAST SCORE"
+      : g.result
+        ? "Final"
+        : g.paused
+          ? "Paused"
+          : "Live";
+  const empty = Math.max(
+    0,
+    6 - f.over.filter((x) => !["Wd", "Nb"].includes(x)).length,
+  );
+  return (
+    <section className="panel scoreboard" aria-label="Live match score">
+      <div className="pitch">
+        <Stadium />
+        <div className="fixture">
+          <span className={"live-tag " + (stage === "Live" ? "now" : "")}>
+            <i />
+            {stage}
+          </span>
+          <b>T20</b>
+          <span>Match {g.cycle}</span>
+          <span>{g.innings === 1 ? "1st" : "2nd"} innings</span>
+          <span>Simulated</span>
+        </div>
+        <div className="teams">
+          {[g.first, g.second].map((t, i) => {
+            const batting = t === f && !t.done,
+              started = i === 0 || g.innings === 2;
+            return (
+              <div
+                className={"team " + (batting ? "batting" : "")}
+                key={t.team}
+              >
+                <Crest away={i === 1} />
+                <span className="name">
+                  {t.team}
+                  {batting && (
+                    <svg
+                      className="bat"
+                      viewBox="0 0 24 24"
+                      aria-label="Batting"
+                      role="img"
+                    >
+                      <path
+                        d="M2 16 13 5l6 6L8 22H5l-3-3zm13-11 5-5 4 4-5 5z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
+                </span>
+                {started ? (
+                  <div className="score">
+                    <strong>
+                      {t.runs}
+                      <span>/</span>
+                      {t.wickets}
+                    </strong>
+                    <small>({overs(t.legal)} ov)</small>
+                  </div>
+                ) : (
+                  <span className="waiting">Yet to bat</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="situation">
+          <span>{message}</span>
+          <div className="rates">
+            <span>
+              CRR <b>{rate(f.runs, f.legal)}</b>
+            </span>
+            {!!g.target && (
+              <>
+                <span>
+                  Target <b>{g.target}</b>
+                </span>
+                {!g.result && (
+                  <span>
+                    RRR <b>{rate(required, remaining)}</b>
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="over">
+        <div className="over-label">This over</div>
+        <div className="deliveries">
+          {f.over.map((x, i) => (
+            <Delivery key={i} code={x} />
           ))}
-        </tbody>
-      </table>
-      <p>
-        Extras {t.extras} · {overs(t.legal)} overs
-      </p>
-      <table>
-        <thead>
-          <tr>
-            {["Bowler", "O", "R", "W", "Econ"].map((x) => (
-              <th key={x}>{x}</th>
+          {!f.done &&
+            Array.from({ length: empty }, (_, i) => (
+              <span className="ball unbowled" key={"e" + i} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {bowl.players
-            .filter((p) => p.legal || p.conceded)
-            .map((p) => (
-              <tr key={p.name}>
-                <td>{p.name}</td>
-                <td>{overs(p.legal)}</td>
-                <td>{p.conceded}</td>
-                <td>{p.wickets}</td>
-                <td>
-                  {p.legal ? ((6 * p.conceded) / p.legal).toFixed(2) : "–"}
-                </td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
+        </div>
+        {f.freeHit && !f.done && <small className="accent">Free hit</small>}
+        <strong>{runs(f.overRuns)}</strong>
+      </div>
     </section>
   );
 }
-export default function Dashboard(props) {
-  const { game: g, balls } = props,
-    f = current(g),
-    [card, tab] = useState(false);
+function Figures({ team, bowling, compact = false, bowler }) {
+  const list = bowling
+    ? team.players.filter((p) =>
+        compact ? p.name === bowler : p.legal || p.conceded,
+      )
+    : compact
+      ? [team.players[team.striker], team.players[team.partner]]
+      : team.players;
+  if (!list.length) return null;
+  const headers = bowling
+    ? ["Bowler", "O", "R", "W", "Econ"]
+    : ["Batter", "R", "B", "4s", "6s", "SR"];
   return (
-    <main>
-      <div className="min-w-0">
-        <section className="hero">
-          <div className="flex items-center gap-3">
-            <strong>
-              <Radio size={15} />{" "}
-              {props.status !== "Connected"
-                ? "LAST SCORE"
-                : g.paused
-                  ? "PAUSED"
-                  : g.result
-                    ? "FINAL"
-                    : "LIVE"}
-            </strong>{" "}
-            T20 • MATCH {g.cycle} • INNINGS {g.innings}
-          </div>
-          {[g.first, g.second].map((t, i) => (
-            <div key={t.team} className={"team " + (t !== f ? "muted" : "")}>
-              <i>{i ? "DF" : "MT"}</i>
-              <div className="grow">
-                {t.team}
-                <small className="block">
-                  {!i || g.innings === 2
-                    ? overs(t.legal) + " / 20 overs"
-                    : "Yet to bat"}
-                </small>
-              </div>
-              <b>{!i || g.innings === 2 ? t.runs + "/" + t.wickets : "—"}</b>
-            </div>
+    <table className={bowling ? "bowling" : ""}>
+      <thead>
+        <tr>
+          {headers.map((h) => (
+            <th scope="col" key={h}>
+              {h}
+            </th>
           ))}
-          <div className="border-t border-white/20 pt-4">
-            {g.result ||
-              (g.target
-                ? "Delhi need " +
-                  (g.target - g.second.runs) +
-                  " from " +
-                  (120 - g.second.legal) +
-                  " balls"
-                : "Mumbai batting first")}{" "}
-            · CRR {f.legal ? ((6 * f.runs) / f.legal).toFixed(2) : "0.00"}
-          </div>
-        </section>
-        <section>
-          <div className="flex flex-wrap gap-2 items-center">
-            <b className="mr-2">This over</b>
-            {f.over.map((x, i) => (
-              <span key={i} className={"ball b" + x}>
-                {x}
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((p) => (
+          <tr key={p.name}>
+            <th scope="row">
+              {p.name}
+              {!bowling &&
+                (p.out ? (
+                  <small> out</small>
+                ) : team.players[team.striker] === p && !team.done ? (
+                  <span className="accent"> *</span>
+                ) : null)}
+            </th>
+            {(bowling
+              ? [
+                  overs(p.legal),
+                  p.conceded,
+                  p.wickets,
+                  rate(p.conceded, p.legal),
+                ]
+              : [p.runs, p.balls, p.fours, p.sixes, strike(p)]
+            ).map((n, i) => (
+              <td key={i}>{n}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+function Card({ team: t, bowl }) {
+  return (
+    <div className="card-details">
+      <div className="card-title spread">
+        <h3>{t.team}</h3>
+        <strong>
+          {t.runs}/{t.wickets} <small>({overs(t.legal)} ov)</small>
+        </strong>
+      </div>
+      <Figures team={t} />
+      <div className="spread total">
+        <span>
+          Extras <b>{t.extras}</b>
+        </span>
+        <span>
+          Run rate <b>{rate(t.runs, t.legal)}</b>
+        </span>
+      </div>
+      <Figures bowling team={bowl} />
+    </div>
+  );
+}
+function Commentary({ balls }) {
+  const [filter, choose] = useState("All balls");
+  const selected = balls.filter(
+    (b) =>
+      filter === "All balls" ||
+      (filter === "Wickets"
+        ? b.outcome === "W"
+        : ["4", "6"].includes(b.outcome)),
+  );
+  return (
+    <>
+      <div className="feed-head spread">
+        <h2>
+          <Radio />
+          Live commentary
+        </h2>
+        <label className="select">
+          <Filter />
+          <select
+            aria-label="Filter deliveries"
+            value={filter}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {["All balls", "Boundaries", "Wickets"].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <ChevronDown />
+        </label>
+      </div>
+      <div className="feed" tabIndex="0" aria-label="Recent deliveries">
+        {!selected.length && (
+          <p className="empty">
+            {balls.length
+              ? "No " +
+                filter.toLowerCase() +
+                " in the latest " +
+                balls.length +
+                " deliveries."
+              : "Waiting for the first delivery."}
+          </p>
+        )}
+        {selected.map((b) => (
+          <article key={b.seq}>
+            <div className="label">
+              {b.label}
+              <small>IN {b.innings}</small>
+            </div>
+            <Delivery code={b.outcome} />
+            <div className="call">
+              <p>{b.commentary}</p>
+              <small className={b.source === "groq" ? "accent" : ""}>
+                {b.source === "groq" ? (
+                  <>
+                    <Sparkles /> Groq AI
+                  </>
+                ) : (
+                  "Score fallback"
+                )}
+              </small>
+            </div>
+            <b className="snapshot">
+              {current(b.state).runs}/{current(b.state).wickets}
+            </b>
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
+function Insights({ g, balls, summaries }) {
+  const f = current(g),
+    batters = f.players;
+  const boundary = batters.reduce(
+    (total, p) => total + p.fours * 4 + p.sixes * 6,
+    0,
+  );
+  const best = [...batters].sort((a, b) => b.runs - a.runs)[0];
+  const series = balls
+    .filter((b) => b.innings === g.innings)
+    .slice(0, 24)
+    .reverse();
+  return (
+    <div className="insights">
+      <h2>
+        <Activity />
+        Innings {g.innings} analysis
+      </h2>
+      <div className="facts">
+        <p>
+          Top score<b>{best.runs ? best.name + " · " + best.runs : "—"}</b>
+        </p>
+        <p>
+          Boundary runs<b>{boundary}</b>
+        </p>
+        <p>
+          Extras<b>{f.extras}</b>
+        </p>
+      </div>
+      {series.length > 0 && (
+        <>
+          <h3>Last {series.length} deliveries</h3>
+          <div className="chart">
+            {series.map((b) => (
+              <span
+                key={b.seq}
+                title={b.label + " · " + b.commentary}
+                className={"b" + b.outcome}
+                style={{ height: 8 + b.runs * 11 + "px" }}
+              >
+                <small>{b.outcome}</small>
               </span>
             ))}
-            <b className="ml-auto">{f.overRuns} runs</b>
           </div>
-          {!f.done && (
-            <div className="flex flex-wrap gap-4 border-t border-gray-100 mt-4 pt-4">
-              {[f.striker, f.partner].map((i) => (
-                <span key={i}>
-                  {f.players[i].name}
-                  {i === f.striker ? " * " : " "}
-                  <b>{f.players[i].runs}</b> ({f.players[i].balls})
-                </span>
-              ))}
-              {f.freeHit && <b>Free hit</b>}
-            </div>
-          )}
-        </section>
-        {props.summaries
-          .filter((s) => s.cycle === g.cycle)
-          .map((s) => (
-            <section key={s.id}>
-              <h2>Innings {s.innings} highlights</h2>
-              {s.highlights.map((x) => (
-                <p key={x}>{x}</p>
-              ))}
-              <small>{s.source}</small>
-            </section>
+        </>
+      )}
+      {summaries.length ? (
+        <h2>
+          <Sparkles />
+          Innings highlights
+        </h2>
+      ) : (
+        <p className="empty">
+          Three highlights will appear after each innings.
+        </p>
+      )}
+      {summaries.map((s) => (
+        <div key={s.id} className="recap">
+          <h3>
+            Innings {s.innings}{" "}
+            <small>
+              {s.source === "groq" ? "Groq AI" : "Factual fallback"}
+            </small>
+          </h3>
+          {s.highlights.map((x) => (
+            <p key={x}>{x}</p>
           ))}
-        <nav>
-          <button className={!card ? "active" : ""} onClick={() => tab(false)}>
-            <Radio size={18} /> Commentary
-          </button>
-          <button className={card ? "active" : ""} onClick={() => tab(true)}>
-            <ChartNoAxesColumn size={18} /> Scorecard
-          </button>
-        </nav>
-        {card ? (
-          <>
-            <Card team={g.first} bowl={g.second} />
-            {g.innings === 2 && <Card team={g.second} bowl={g.first} />}
-          </>
-        ) : (
-          <section className="feed">
-            {!balls.length && "Waiting for the first delivery…"}
-            {balls.map((b) => (
-              <article key={b.seq}>
-                <div>
-                  <b>{b.label}</b>
-                  <small className="block">IN {b.innings}</small>
-                </div>
-                <span className={"ball b" + b.outcome}>{b.outcome}</span>
-                <div>
-                  {b.commentary}
-                  <small className="block">
-                    {b.source === "groq" ? "Groq AI" : "Score fallback"} ·{" "}
-                    {current(b.state).runs}/{current(b.state).wickets}
-                  </small>
-                </div>
-              </article>
-            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+export default function Dashboard(props) {
+  const { game: g, balls, status } = props,
+    f = current(g),
+    [view, tab] = useState("Commentary");
+  const opponent = g.innings === 1 ? g.second : g.first;
+  const summaries = props.summaries.filter((s) => s.cycle === g.cycle);
+  return (
+    <main>
+      <div className="match-column">
+        <Board g={g} status={status} />
+        {!f.done && (
+          <section className="panel figures" aria-label="At the crease">
+            <Figures team={f} compact />
+            <Figures
+              team={opponent}
+              bowling
+              compact
+              bowler={balls[0]?.bowler}
+            />
           </section>
         )}
+        <section className="panel match-data">
+          <div className="tabs">
+            {[
+              ["Commentary", Radio],
+              ["Scorecard", Table2],
+              ["Insights", ChartNoAxesColumn],
+            ].map(([title, Icon]) => (
+              <button
+                key={title}
+                aria-pressed={view === title}
+                onClick={() => tab(title)}
+              >
+                <Icon />
+                {title}
+                {title === "Insights" && !!summaries.length && <i />}
+              </button>
+            ))}
+          </div>
+          {view === "Scorecard" ? (
+            <>
+              <Card team={g.first} bowl={g.second} />
+              {g.innings === 2 && <Card team={g.second} bowl={g.first} />}
+            </>
+          ) : view === "Insights" ? (
+            <Insights g={g} balls={balls} summaries={summaries} />
+          ) : (
+            <Commentary balls={balls} />
+          )}
+        </section>
       </div>
       <Fans {...props} />
     </main>

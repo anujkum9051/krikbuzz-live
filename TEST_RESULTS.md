@@ -1,3 +1,26 @@
+# Functional verification · December 23, 2026
+
+These results supersede earlier runs below. All matches are simulated T20 matches. The real-time stream carries simulator events, not real-world fixtures.
+
+| Check | Observed result |
+|---|---|
+| Maven offline package with Java 21, isolated copy of backend sources | 10 tests passed, no failures, errors or skips |
+| Vite production build with isolated API origin | Passed, 1,583 modules |
+| tests/live.mjs on local MongoDB | FAN signup, duplicate email, login, wrong password, protected writes, admin controls, 422 moderation, five accepted messages and 429 on the sixth passed |
+| 50 simultaneous local clients | 200 ordered receipts across four balls, p95 35 ms, maximum 38 ms. Reconnect matched the five replayed/live sequences against HTTP history |
+| Prediction race and leaderboard | Concurrent duplicate returned one 200 and one 409. A late submission returned 409. All three buckets were submitted and the winning fan had 10 points |
+| tests/cycle.mjs | Advanced through both innings, two summaries and the next cycle at sequence 249 |
+| tests/chat-browser.mjs | Two separate Chrome contexts and fan accounts sent one message each on an isolated database. Both received one frame and displayed one copy per message |
+| tests/browser.mjs and frontend/dashboard.test.mjs | Registration, login, simulated speech callback, fallback Ask, prediction lock, offline reload and scorecard passed. No horizontal overflow across three views at 320, 375, 768, 912, 1024 and 1440 px. Network errors during forced offline mode are expected |
+| tests/restart.mjs | Full match and latest ball deep equality after separate JVM starts on local MongoDB at sequence 1 and on Atlas krikbuzz at 771 |
+| tests/provider.mjs with live Groq and an isolated local database | Accepted commentary, run-rate answer matching the stored delivery, accepted and blocked moderation passed |
+| tests/public.mjs | Public API, unauthorized writes and three ordered events passed locally and on the restarted Atlas-backed API |
+| Combined preview | First 37 stored deliveries after sequence 771 used validated Groq selections. A 13-ball WebSocket sample received 13 corresponding commentary patches with matching player names in storage |
+
+The browser suite ran on an isolated Vite build at http://localhost:5196 with API port 18085 and Groq disabled. Set UI_URL for the dashboard and browser tests. The chat test targets this isolated UI explicitly. Use only a disposable database for tests that send chat, sign up fans or step the simulator.
+
+Groq selects the order of a small set of approved phrases per outcome group. Java attaches the exact delivery facts. A Groq label includes reuse of this validated selection. It does not imply a fresh model call. A missing or rejected selection leaves the score fallback intact. The process-local request budget and cache reset at restart. This run does not establish continuous free-tier availability, hosted latency or real microphone input.
+
 # Initial local verification · December 22, 2026
 
 Windows, Amazon Corretto 21.0.13.1, Maven 3.9.12, Spring Boot 3.5.7, Node 24.14, MongoDB Community 8.0.12 and headless Chrome. The workstation test used loopback MongoDB on port 27189. The release preview uses API port 8088 and frontend port 5188. No provider secrets were used.
@@ -55,3 +78,17 @@ Docker, cloud hosts, Atlas, real Groq, microphone permission, multi-day load, re
 - PowerShell parsed all four setup and launch scripts without syntax errors. This does not verify cloud authentication. The public push config returned an empty key as expected in the local preview. No permission prompt, real push or paid calls were triggered.
 - Unexecuted checks include live Groq tests/provider.mjs, Atlas persistence, Docker images, GitHub Actions and hosted endpoint and latency checks. No external account credentials were present. Follow DEPLOYMENT.md to run these independently.
 
+
+## Windows credential dialog and preview verification
+
+- Configure-Cloud.ps1 -SelfTest passed. Three Windows text boxes use system password masking and enabled shortcuts. The test pasted a multi-character sample through each control's Paste method and checked the complete length. It also checked the krikbuzz URI path and an encrypted DPAPI round trip using random data. No real credential or system clipboard was used in the test.
+- The updated tests/restart.mjs passed locally on MongoDB port 27189. The saved match snapshot and latest delivery both matched across Java processes at sequence 1. This result is local only.
+- The restarted API returned healthy on 8088. The production preview returned HTTP 200 on 5188. The browser showed Connected and LIVE and the displayed second-innings score advanced from 22/1 to 28/1.
+- Live Atlas and Groq verification was pending at this checkpoint. See the subsequent cloud results. The provider test requires Groq-sourced commentary with the correct players, a rate answer matching Java facts, accepted chat classified by Groq and a blocked message returning 422.
+
+## Clipboard and live cloud results · December 22, 2026
+
+- On each of the two masked secret inputs the button, Ctrl+V handler and context-menu handler reproduced a 2,051-character dummy value exactly. All six checks used a Windows Forms DataObject in memory. The automation desktop denied access to the real clipboard, so actual OS clipboard transfer was not independently verified. The form was shown and Save and Continue completed. No clipboard contents or secret values were logged.
+- Atlas PASS. tests/restart.mjs ran against the krikbuzz database through the configured Atlas SRV connection. After a new delivery it stopped Java and started a fresh JVM. Both the saved match snapshot and the latest ball compared equal.
+- Groq PASS. tests/provider.mjs used the real service and an isolated local score database. It required Groq-sourced commentary naming the correct batter and bowler, a Groq answer with a rate calculated from the delivery, and a Groq-classified allowed post. The abusive example outside the local word list returned 422.
+- Combined preview PASS. Both services restarted with the saved settings. Public reads, anonymous write denial, three consecutive WebSocket events and the frontend HTTP check passed. A separate live read found five Groq-sourced deliveries among the first twelve stored in Atlas. An authenticated Ask response had source groq and its rate matched the stored live score. This was a short sample. No sustained capacity or hosting guarantee is implied.

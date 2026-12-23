@@ -1,3 +1,9 @@
+# December 23, 2026 verification
+
+The approved dashboard is unchanged. Groq.java now validates and caches commentary openings by delivery category. OpeningTest.java covers invalid output and reuse. tests/chat-browser.mjs checks two-way delivery in isolated browser sessions. Both browser suites now support the isolated test setup and the smoke test accepts either legitimate Ask source. See TEST_RESULTS.md for measured results, including Atlas recovery, live provider calls and 50 clients.
+
+Next task after deployment authorization is to check the hosted origin, Atlas network access and WebSocket latency on the selected host. Continuous service and hosted performance remain unverified. Keep one simulator writer. No deployment or submission was made.
+
 # Build log
 1. Empty workspace. Java 25, Node 24, Git installed. No Maven, Docker or mongod on PATH. Official attachment unavailable. Next build security and persistence.
 2. Users, Auth, Security created. Compile requested. Next simulator.
@@ -31,4 +37,20 @@ Final verification recorded nine passing Java tests, a successful frontend produ
 
 Outstanding issues include the missing official attachment, Atlas and Groq account verification, physical microphone and Web Push delivery, GitHub authentication, Docker execution, CI and hosting. GitHub CLI did not have a working login. No push, purchase, submission, remote provisioning or monitoring was performed. Run only one active instance. Redis remains deferred. The free Atlas quota cannot safely be assumed sufficient for continuous full history.
 
-Exact next task: use the account owner's isolated krikbuzz_test credentials with Configure-Cloud.ps1 and run Verify-Cloud.ps1 Atlas, then Verify-Cloud.ps1 Groq with an authorized free-tier key. Record actual results. Compare the organizer contract before any authorized staging release, then run tests/public.mjs and the authenticated tests against staging. Check the January 31 uptime plan before going live.
+Previous handoff: use the account owner's Atlas credentials with Configure-Cloud.ps1 and run Verify-Cloud.ps1 Atlas, then Verify-Cloud.ps1 Groq with an authorized free-tier key. Record actual results. Compare the organizer contract before any authorized staging release, then run tests/public.mjs and the authenticated tests against staging. Check the January 31 uptime plan before going live.
+
+## Local cloud setup · December 22, 2026
+
+The Windows setup is now Configure-Cloud.cmd → Configure-Cloud.ps1. It presents three masked fields with paste enabled. Use a fresh Atlas driver URI, the actual password in its own field and a fresh Groq key. The application targets krikbuzz with authSource=admin. It does not copy local fan or match history into Atlas. DPAPI protects settings for the current Windows account in ignored .private files. JWT and admin credentials are generated separately from the previous offline profile. No secret goes in a Vite variable.
+
+Watch-CloudSetup.ps1 manages the development preview on 8088 and 5188. It requires the prepared workstation, including local Mongo on 27189. It retains a local preview until Save and Continue writes a readiness marker. It verifies Atlas with two Java processes and Groq against a separate local database with synthetic chat. When both checks pass, it restarts its own services with cloud settings and runs tests/public.mjs. Read .private/preview-status.log for sanitized results. A failed provider check keeps the local preview available. For another attempt correct the settings and save again. Do not run a second simulator on the same database while checking persistence.
+
+Previous checkpoint: the local API and frontend were restarted and the in-app browser showed Connected and LIVE. The cloud credential files have not yet been saved. Next verify the marker, review the two provider results and repeat any failing tests. No deployment or paid resource was requested.
+
+## Cloud verification completed · December 22, 2026
+
+Save and Continue was received at 23:39 IST. The updated existing Windows dialog has the Atlas URI template prefilled and masked, two Paste from Clipboard buttons, Ctrl+V and right-click Paste handlers. Windows DPAPI protects the private settings. Only the provider host, username and placeholder are part of the GUI template.
+
+Atlas recovery passed at 23:39:33 IST and live Groq checks passed at 23:39:51. The supervisor switched the local preview to Atlas database krikbuzz and Groq. The restarted backend and frontend passed smoke checks at 23:40:03. A separate combined check confirmed stored Groq commentary and a matching answer to a run-rate question. The preview is local at http://localhost:5188 with the backend on 8088. This is not a public deployment. No purchases or GitHub publication occurred.
+
+Use Start-Local.cmd for later starts with saved settings. Do not run a second simulation writer on this database. Provider quotas can result in labeled fallback commentary. Next work outside this request includes confirming the organizer schema and testing any future hosted service separately.

@@ -4,11 +4,8 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 const atlas = process.env.ATLAS_TEST_URI;
-if (
-  atlas &&
-  !/^mongodb\+srv:\/\/[^/]+\.mongodb\.net\/krikbuzz_test\?/.test(atlas)
-)
-  throw Error("Dedicated krikbuzz_test Atlas database required");
+if (atlas && !/^mongodb\+srv:\/\/[^/]+\.mongodb\.net\/krikbuzz\?/.test(atlas))
+  throw Error("Atlas database krikbuzz required");
 const env = {
   ...process.env,
   JWT_SECRET: randomUUID(),
@@ -28,17 +25,40 @@ const env = {
 async function run(second) {
   let before;
   const app = spawn("java", ["-jar", "backend/target/krikbuzz-live.jar"], {
-    env,
-    stdio: atlas ? "ignore" : "inherit",
+    env: { ...env, FIRST_TICK_MS: second ? "60000" : "4000" },
+    stdio: atlas ? ["ignore", "pipe", "pipe"] : "inherit",
   });
+  let reason = "boot failed";
+  if (atlas) {
+    const classify = (data) => {
+      const s = String(data);
+      if (/MongoSecurityException|Authentication failed/.test(s))
+        reason = "Atlas authentication rejected";
+      else if (
+        /UnknownHostException|Unable to look up SRV|DNSNameNotFound|NamingException|DNS error/i.test(
+          s,
+        )
+      )
+        reason = "Atlas DNS lookup failed";
+      else if (/SSLHandshakeException/.test(s))
+        reason = "Atlas TLS handshake failed";
+      else if (/MongoTimeoutException/.test(s) && reason === "boot failed")
+        reason = "Atlas server selection timeout";
+      else if (/not authorized on/.test(s))
+        reason = "Atlas role denied the operation";
+    };
+    app.stdout.on("data", classify);
+    app.stderr.on("data", classify);
+  }
   try {
     for (let i = 0; i < 720; i++) {
       await wait(250);
-      if (app.exitCode !== null) throw Error("boot failed");
+      if (app.exitCode !== null) throw Error(reason);
       try {
         const g = (
           await (await fetch("http://127.0.0.1:18084/api/matches")).json()
         ).matches[0];
+        if (g.paused) return { paused: true };
         if (before === undefined) before = atlas ? g.seq : 0;
         if (second || g.seq > before) {
           const replay = await (
@@ -61,6 +81,8 @@ async function run(second) {
   }
 }
 const saved = await run(false);
+if (saved.paused)
+  throw Error("Existing simulator is paused. Resume before verification.");
 const restored = await run(true);
 assert(saved.ball);
 assert.equal(saved.ball.seq, saved.game.seq);

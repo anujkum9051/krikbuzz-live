@@ -104,7 +104,8 @@ public class Groq implements Moderator {
                   if (res.statusCode() != 200) return "";
                   String out =
                       json.readTree(res.body()).at("/choices/0/message/content").asText().trim();
-                  if (!out.isEmpty() && out.length() < 1024) cache.put(ck, out);
+                  if (!system.startsWith("Compose") && !out.isEmpty() && out.length() < 1024)
+                    cache.put(ck, out);
                   return out;
                 } catch (Exception e) {
                   return "";
@@ -164,6 +165,27 @@ public class Groq implements Moderator {
             });
   }
 
+  // Only the approved openings are reusable. Never cache player names or scores here.
+  private final Map<String, List<String>> openings = new ConcurrentHashMap<>();
+
+  CompletableFuture<String> opening(String style, long seq) {
+    var known = openings.get(style);
+    if (known != null)
+      return CompletableFuture.completedFuture(known.get(Math.floorMod(seq, known.size())));
+    return call(
+            "Compose a cricket commentary rotation. Order these openings for variety. Return only"
+                + " the exact phrases separated by | with no quotes, numbering or explanation.",
+            style)
+        .thenApply(
+            output -> {
+              var allowed = List.of(style.split("\\|"));
+              var choices = Arrays.stream(output.split("\\|")).map(String::strip).distinct().toList();
+              if (choices.isEmpty() || !allowed.containsAll(choices)) return "";
+              openings.putIfAbsent(style, choices);
+              return choices.get(Math.floorMod(seq, choices.size()));
+            });
+  }
+
   @EventListener
   public void describe(Ball b) {
     String style =
@@ -174,16 +196,11 @@ public class Groq implements Moderator {
           case "Wd", "Nb" -> "An extra!|Another delivery needed!";
           default -> "Good running!|On the move!|Runs added!";
         };
-    call(
-            "Compose a short cricket call using only one of these openings ("
-                + style
-                + ") then a space and this exact fact: "
-                + b.commentary(),
-            Facts.lines(b.state()).toString())
+    opening(style, b.seq())
         .thenAcceptAsync(
-            out -> {
-              if (Arrays.stream(style.split("\\|"))
-                  .noneMatch(s -> out.equals(s + " " + b.commentary()))) return;
+            phrase -> {
+              if (phrase.isEmpty()) return;
+              String out = phrase + " " + b.commentary();
               store.db.updateFirst(
                   query(where("_id").is(b.seq())),
                   new Update().set("source", "groq").set("commentary", out),

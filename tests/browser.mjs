@@ -35,7 +35,7 @@ try {
   console.log("Simulated voice callback passed");
   await p.getByText("Top scorer?").click();
   await p.getByLabel("Ask", { exact: true }).click();
-  await p.getByText("Factual fallback").waitFor();
+  await p.locator("#ask").getByText(/Factual fallback|Groq · verified facts/).waitFor();
   await p.setViewportSize({ width: 375, height: 812 });
 
   if ((await p.evaluate(() => document.documentElement.scrollWidth)) > 375)

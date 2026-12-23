@@ -12,10 +12,14 @@ function Test-KrikbuzzPort([int]$port) {
  }
  return $false
 }
-if (!(Test-KrikbuzzPort 27189)){
+$cloud=(Test-Path .private/atlas.dpapi) -and (Test-Path .private/groq.dpapi)
+if ($cloud -and !(Test-KrikbuzzPort 8088)){
+ Start-Process -WindowStyle Hidden -FilePath powershell.exe -WorkingDirectory $PSScriptRoot -ArgumentList '-NoProfile -File .\Run-CloudBackend.ps1' -PassThru | Select-Object Id
+}
+if (!$cloud -and !(Test-KrikbuzzPort 27189)){
  Start-Process -WindowStyle Hidden -FilePath "$work/mongod.exe" -WorkingDirectory $work -ArgumentList '--dbpath db --port 27189 --bind_ip 127.0.0.1 --logpath mongo.log' -PassThru | Select-Object Id
 }
-if (!(Test-KrikbuzzPort 8088)){
+if (!$cloud -and !(Test-KrikbuzzPort 8088)){
  $env:JWT_SECRET=Get-Content "$work/key.txt"
  $env:ADMIN_EMAIL='desk@example.test'
  $env:ADMIN_PASSWORD=Get-Content "$work/admin.txt"
@@ -25,6 +29,7 @@ if (!(Test-KrikbuzzPort 8088)){
  $env:SERVER_ADDRESS='127.0.0.1'
  Start-Process -WindowStyle Hidden -FilePath "$($java.FullName)/bin/java.exe" -ArgumentList '-jar backend/target/krikbuzz-live.jar' -RedirectStandardOutput "$work/local.log" -PassThru | Select-Object Id
 }
+foreach($secretName in @('MONGODB_URI','JWT_SECRET','ADMIN_PASSWORD','GROQ_API_KEY')){[Environment]::SetEnvironmentVariable($secretName,$null,'Process')}
 if (!(Test-KrikbuzzPort 5188)){
  Start-Process -WindowStyle Hidden -FilePath 'node.exe' -WorkingDirectory "$PSScriptRoot/frontend" -ArgumentList 'node_modules/vite/bin/vite.js preview --port 5188 --strictPort' -PassThru | Select-Object Id
 }

@@ -1,6 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { Zap, Wifi } from "lucide-react";
+import {
+  Radio,
+  Target,
+  MessagesSquare,
+  Sparkles,
+  UserRound,
+  ChevronDown,
+  LogOut,
+  Pause,
+  Play,
+  StepForward,
+  WifiOff,
+  RefreshCw,
+} from "lucide-react";
 import Auth from "./components/Auth";
 import WicketAlerts from "./features/WicketAlerts";
 import Dashboard from "./pages/Dashboard";
@@ -10,6 +23,139 @@ import Session from "./context/Session";
 import "./style.css";
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js");
+const nav = [
+  ["live", "Live", Radio],
+  ["predict", "Predict", Target],
+  ["chat", "Chat", MessagesSquare],
+  ["ask", "AI Ask", Sparkles],
+];
+function Header({ user, save, login, status }) {
+  const [active, setActive] = useState(location.hash.slice(1) || "live");
+  const profile = useRef();
+  useEffect(() => {
+    function change() {
+      setActive(location.hash.slice(1) || "live");
+    }
+    function outside(e) {
+      if (
+        profile.current &&
+        (!profile.current.contains(e.target) || e.key === "Escape")
+      )
+        profile.current.open = false;
+    }
+    window.addEventListener("hashchange", change);
+    document.addEventListener("click", outside);
+    document.addEventListener("keydown", outside);
+    return () => {
+      window.removeEventListener("hashchange", change);
+      document.removeEventListener("click", outside);
+      document.removeEventListener("keydown", outside);
+    };
+  }, []);
+  return (
+    <header>
+      <div className="bar">
+        <a href="#live" className="brand" aria-label="Krikbuzz Live">
+          <img src="/icon.svg" alt="" />
+          Krikbuzz <em>Live</em>
+        </a>
+        <nav aria-label="Match navigation">
+          {nav.map(([id, title, Icon]) => (
+            <a
+              key={id}
+              href={"#" + id}
+              aria-current={active === id ? "location" : undefined}
+            >
+              <Icon />
+              {title}
+            </a>
+          ))}
+        </nav>
+        <span
+          role="status"
+          className={"connection " + (status === "Connected" ? "online" : "")}
+          title={status}
+        >
+          {status === "Connected" ? <i /> : <WifiOff />}
+          <span>{status}</span>
+        </span>
+        {user ? (
+          <div className="accountBox">
+            <details ref={profile} className="account">
+              <summary aria-label={"Profile for " + user.name}>
+                <span className="avatar">{user.name[0].toUpperCase()}</span>
+                <span className="truncate">{user.name}</span>
+                <ChevronDown />
+              </summary>
+              <div className="menu panel">
+                <strong>{user.name}</strong>
+                <small>
+                  {user.role === "ADMIN"
+                    ? "Match administrator"
+                    : "Fan account"}
+                </small>
+                <WicketAlerts />
+              </div>
+            </details>
+            <button
+              className="signout"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={() => save(null)}
+            >
+              <LogOut />
+              <span>Sign out</span>
+            </button>
+          </div>
+        ) : (
+          <button className="primary signin" onClick={login}>
+            <UserRound /> Sign in
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+function Admin({ game, setGame }) {
+  const [pending, set] = useState(false),
+    [error, warn] = useState("");
+  async function control(action) {
+    set(true);
+    warn("");
+    try {
+      const updated = await api(match + "/simulate", { action });
+      setGame((old) => (old && old.seq > updated.seq ? old : updated));
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <section className="panel admin">
+      <strong>Match desk</strong>
+      {["pause", "step", "resume"].map((action, i) => {
+        const Icon = [Pause, StepForward, Play][i];
+        return (
+          <button
+            className="light"
+            key={action}
+            disabled={
+              pending ||
+              (action === "pause" && game?.paused) ||
+              (action === "resume" && !game?.paused)
+            }
+            onClick={() => control(action)}
+          >
+            <Icon />
+            {action}
+          </button>
+        );
+      })}
+      {error && <span role="alert">{error}</span>}
+    </section>
+  );
+}
 function App() {
   const live = useLive(),
     [user, update] = useState(
@@ -21,60 +167,43 @@ function App() {
     update(s?.user);
     open(false);
   }
+  const login = () => open(true);
   return (
-    <Session.Provider value={{ user, login: () => open(true) }}>
-      <header>
-        <div>
-          <h1>
-            <Zap fill="currentColor" /> Krikbuzz <em>Live</em>
-          </h1>
-          <a href="#leaders">Leaderboard</a>
-          <small>
-            <Wifi size={14} />
-            {live.status}
-          </small>
-          <button
-            className="primary"
-            onClick={() => (user ? save(null) : open(true))}
-          >
-            {user ? "Sign out" : "Sign in"}
-          </button>
-        </div>
-      </header>
+    <Session.Provider value={{ user, login }}>
+      <div id="live" />
+      <Header user={user} login={login} save={save} status={live.status} />
       <div className="wrap">
-        <div className="intro">
-          <div>
-            <small>INDIA AI OPEN &nbsp; / &nbsp; ROUND 02</small>
-            <h3>Match centre</h3>
-          </div>
-          <p>Watch every ball. Call the next over.</p>
-        </div>
-        {user && <WicketAlerts />}
-        {user?.role === "ADMIN" && (
-          <section>
-            Match desk{" "}
-            {["pause", "step", "resume"].map((action) => (
-              <button
-                key={action}
-                onClick={() =>
-                  api(match + "/simulate", { action })
-                    .then(live.setGame)
-                    .catch((e) => alert(e.message))
-                }
-              >
-                {action}
-              </button>
-            ))}
-          </section>
+        {user?.role === "ADMIN" && <Admin {...live} />}
+        {live.status !== "Connected" && live.game && (
+          <p className="notice" role="status">
+            <WifiOff />
+            Showing the last saved score. Reconnecting…
+          </p>
         )}
         {live.game ? (
           <Dashboard {...live} />
         ) : (
-          <section className="h-72 animate-pulse">
-            {live.status === "Reconnecting"
-              ? "Match unavailable. Retrying…"
-              : "Loading live scores…"}
-          </section>
+          <div className="loading" role="status">
+            <div className="panel">
+              <p>
+                {live.status === "Reconnecting"
+                  ? "Match unavailable. Retrying…"
+                  : "Loading match…"}
+              </p>
+              <div className="skeleton" />
+              <div className="skeleton" />
+              {live.status === "Reconnecting" && (
+                <button className="light" onClick={() => location.reload()}>
+                  <RefreshCw />
+                  Try again
+                </button>
+              )}
+            </div>
+            <div className="panel">
+              <div className="skeleton" />
+              <div className="skeleton" />
+            </div>
+          </div>
         )}
       </div>
       {modal && <Auth save={save} close={() => open(false)} />}

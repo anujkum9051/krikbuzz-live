@@ -58,8 +58,8 @@ Start with the [verified requirement matrix](REQUIREMENTS_CHECKLIST.md) and [tes
 | Task | Entry point |
 |---|---|
 | Set up free accounts and hosting | [Click-by-click guide](DEPLOYMENT.md#click-by-click-setup-for-a-beginner) |
-| Save test credentials locally | .\Configure-Cloud.ps1 on Windows, optionally with -Provider Atlas or -Provider Groq |
-| Check a dedicated Atlas database | .\Verify-Cloud.ps1 Atlas |
+| Save test credentials locally | Open Configure-Cloud.cmd and fill the three masked fields on Windows |
+| Check Atlas krikbuzz only when no simulator is running | .\Verify-Cloud.ps1 Atlas |
 | Test the real provider against synthetic data | .\Verify-Cloud.ps1 Groq |
 | Check public contract and authorization | Set TEST_URL to the backend origin, then node tests/public.mjs |
 | Enable optional wicket pushes | node tests/create-push-key.mjs and configure VAPID_JWK and VAPID_CONTACT on the backend |
