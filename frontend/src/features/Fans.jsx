@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Session from "../context/Session";
 import { api, match } from "../services/api";
-import { next } from "../utils/score";
+import { usePredictions } from "../hooks/usePredictions";
 
 function useAction(path) {
   const { user, login } = useContext(Session);
@@ -28,7 +28,8 @@ function useAction(path) {
     warn("");
     wait(true);
     try {
-      success(await api(match + "/" + path, data));
+      const result = await api(match + "/" + path, data);
+      success?.(result);
     } catch (e) {
       warn(
         path === "predictions" && e.message.startsWith("Already")
@@ -46,15 +47,22 @@ function useAction(path) {
     error: error ? <p role="alert">{error}</p> : null,
   };
 }
-function Predict({ g, connected, catchingUp }) {
+function Predict({ g, connected, catchingUp, rows }) {
   const { user } = useContext(Session);
-  const over = next(g),
-    innings = g.first.done ? 2 : 1;
-  const target = [g.cycle, innings, over].join("-"),
-    key = [user?.id, target].join("-");
+  const { history, refresh, accepted, ready, failure } = usePredictions(
+    user?.id,
+    connected,
+    rows,
+    g,
+  );
+  const { over, innings } = g.predictionWindow ?? {};
+  const target = [g.cycle, innings, over].join("-");
   const [choice, choose] = useState(null);
-  const { busy, send, error } = useAction("predictions");
-  const saved = localStorage.getItem(key),
+  const { busy, send, error, warn } = useAction("predictions");
+  useEffect(() => warn(""), [target, user?.id]);
+  const saved = history.find(
+      (p) => p.cycle === g.cycle && p.innings === innings && p.over === over,
+    )?.bucket,
     pick =
       saved ||
       (choice?.target === target && (!choice.owner || choice.owner === user?.id)
@@ -72,7 +80,12 @@ function Predict({ g, connected, catchingUp }) {
           +10 pts
         </span>
       </div>
-      {over > 0 && over <= 20 ? (
+      {!connected || catchingUp || !ready ? (
+        <p className="empty" role="status">
+          {failure ||
+            (!connected ? "Waiting for connection" : "Checking the next over…")}
+        </p>
+      ) : over > 0 && over <= 20 ? (
         <>
           <p className="question">
             How many runs in <strong>over {over}</strong>?
@@ -99,11 +112,13 @@ function Predict({ g, connected, catchingUp }) {
             disabled={
               !!saved || busy || !connected || catchingUp || (!pick && !!user)
             }
-            onClick={() => {
+            onClick={async () => {
               if (!user || pick)
-                send({ cycle: g.cycle, innings, over, bucket: pick }, () =>
-                  localStorage.setItem(key, pick),
+                await send(
+                  { cycle: g.cycle, innings, over, bucket: pick },
+                  accepted,
                 );
+              if (user) refresh();
             }}
           >
             {saved ? (
@@ -139,8 +154,56 @@ function Predict({ g, connected, catchingUp }) {
           Predictions reopen {g.innings === 1 ? "for the chase" : "next match"}.
         </p>
       )}
-      {error}
+      {!saved && error}
+      {user && history.length > 0 && <Results history={history} />}
     </section>
+  );
+}
+function Results({ history }) {
+  const [expanded, toggle] = useState(false);
+  const pending = history.filter((p) => p.points == null);
+  const settled = history.filter((p) => p.points != null);
+  return (
+    <div className="pick-results">
+      <div className="spread">
+        <strong>Your picks</strong>
+        {settled.length > 1 && (
+          <button
+            className="accent"
+            aria-expanded={expanded}
+            onClick={() => toggle(!expanded)}
+          >
+            {expanded ? "Show less" : "Recent results"}
+          </button>
+        )}
+      </div>
+      <ul aria-live="polite">
+        {[...pending, ...(expanded ? settled : settled.slice(0, 1))].map(
+          (p) => (
+            <li className="spread" key={p.id}>
+              <div>
+                <small>
+                  Match {p.cycle} · Inn {p.innings} · Over {p.over}
+                </small>
+                <div>
+                  {p.bucket.replace("-", "–")} runs
+                  {p.runs != null && <> · Scored {p.runs}</>}
+                </div>
+              </div>
+              <strong className={p.points === 10 ? "accent" : ""}>
+                {p.points == null
+                  ? "Pending"
+                  : p.voided
+                    ? "Not played · 0 pts"
+                    : p.points === 10
+                      ? "Correct · +10 pts"
+                      : "Incorrect · 0 pts"}
+              </strong>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
   );
 }
 function Ask({ g }) {
@@ -388,7 +451,12 @@ export function Fans({ game, rows, chat, status, catchingUp }) {
   const connected = status === "Connected";
   return (
     <aside>
-      <Predict g={game} connected={connected} catchingUp={catchingUp} />
+      <Predict
+        g={game}
+        connected={connected}
+        catchingUp={catchingUp}
+        rows={rows}
+      />
       <Ask g={game} />
       <Chat chat={chat} connected={connected} />
       <Leaders rows={rows} />

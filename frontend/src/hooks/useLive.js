@@ -145,6 +145,10 @@ export function useLive() {
             );
           if (b.type === "control") pauseAt(b.seq ?? stream.cursor, b.paused);
           if (b.type === "chat") setChat((old) => merge(old, [b.message]));
+          if (b.type === "predictionChanged")
+            window.dispatchEvent(
+              new CustomEvent("predictionChanged", { detail: b.user }),
+            );
           if (b.type === "leaderboard") {
             rowVersion++;
             if (b.seq > stream.visible) pendingRows = b;

@@ -95,13 +95,18 @@ class RecoveryTest {
       var storage = new Store(mongo);
       var first = new Engine(storage, json, bus);
       var second = new Engine(storage, json, bus);
-      var a = new DeliveryClock(first, storage, 500);
-      var b = new DeliveryClock(second, storage, 500);
+      var a = new DeliveryClock(first, storage, 60000);
+      var b = new DeliveryClock(second, storage, 60000);
       a.pulse();
       b.pulse();
       assertEquals(1, first.game.seq);
       assertEquals(1, second.game.seq);
-      Thread.sleep(1100);
+      // Expire only this test's Mongo deadline. Fresh workers have no local wake timer.
+      mongo.getCollection("simulation_clock").updateOne(
+          new org.bson.Document("_id","demo"),
+          new org.bson.Document("$set",new org.bson.Document("next",new java.util.Date(0))));
+      a = new DeliveryClock(first, storage, 60000);
+      b = new DeliveryClock(second, storage, 60000);
       b.pulse();
       a.pulse();
       b.pulse();

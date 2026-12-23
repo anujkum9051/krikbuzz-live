@@ -15,6 +15,24 @@ public class Game {
     return innings == 1 ? first : second;
   }
 
+  public record Window(long cycle, int innings, int over) {}
+
+  // Derived on every HTTP/WS serialization, including replay of existing snapshots.
+  @com.fasterxml.jackson.annotation.JsonProperty(
+      value = "predictionWindow",
+      access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+  public Window predictionWindow() {
+    var f = current();
+    if (!result.isEmpty()) return null;
+    if (f.done) return innings == 1 ? new Window(cycle, 2, 1) : null;
+    // At a multiple of six the previous over remains in the scorecard until
+    // the new over starts. A leading extra starts it without changing legal.
+    boolean started =
+        f.legal % 6 != 0 || (!f.over.isEmpty() && Set.of("Wd", "Nb").contains(f.over.getLast()));
+    int over = f.legal / 6 + (started ? 2 : 1);
+    return over <= 20 ? new Window(cycle, innings, over) : null;
+  }
+
   public static class Player {
     public String name;
     public int runs, balls, fours, sixes, conceded, legal, wickets;

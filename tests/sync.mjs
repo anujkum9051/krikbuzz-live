@@ -55,6 +55,7 @@ try {
         label: text("article .label"),
         comment: text("article .call p"),
         prediction: text("#predict .question"),
+        syncing: text("#predict [role=status]"),
         batters: [
           ...document.querySelectorAll(".figures table:first-child tbody tr"),
         ].map((r) => [
@@ -86,7 +87,8 @@ try {
           f.players[i].balls,
         ]),
       );
-    if (next(game) > 0 && next(game) <= 20)
+    if (row.syncing) assert.equal(row.prediction, undefined);
+    else if (next(game) > 0 && next(game) <= 20)
       assert(row.prediction.includes("over " + next(game) + "?"));
   }
   const delays = at.slice(1).map((v, i) => v - at[i]);

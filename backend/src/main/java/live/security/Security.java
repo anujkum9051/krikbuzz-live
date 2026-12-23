@@ -48,6 +48,8 @@ public class Security {
             c ->
                 c.requestMatchers("/api/auth/*", "/ws", "/error")
                     .permitAll()
+                    .requestMatchers("/api/matches/demo/predictions")
+                    .authenticated()
                     .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/**")
                     .permitAll()
                     .requestMatchers("/api/matches/*/simulate")

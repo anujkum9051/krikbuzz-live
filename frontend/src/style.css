@@ -795,6 +795,24 @@ tbody td {
   justify-content: center;
   gap: 6px;
 }
+.pick-results {
+  border-top: 1px solid #202e3c;
+  margin-top: 14px;
+  padding-top: 12px;
+  font-size: 13px;
+}
+.pick-results ul {
+  max-height: 250px;
+  overflow-y: auto;
+}
+.pick-results li {
+  padding-top: 10px;
+  gap: 8px;
+}
+.pick-results li strong {
+  text-align: right;
+  font-size: 12px;
+}
 .composer {
   border-radius: 11px;
   background: #0b141e;
