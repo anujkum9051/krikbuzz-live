@@ -1,5 +1,17 @@
 # Release regression record
 
+## Replay-cache follow-up
+
+23/23 Java tests passed including replay of patched AI commentary from the shared encoded cache. Local Java 21, test server and Mongo on loopback. 50 clients received 600 frames over 12 consecutive deliveries 20–31. Mean interval 2778.1 ms, max 2816 ms. Delay mean 40.1 ms, p95 229 ms, max 231 ms with 3 ms uncertainty. No missing, duplicate, out-of-order or socket errors. Reconnect passed. These figures are local only.
+
+## First deployment of ba149e7
+
+Vercel served index-CtCg1xhZ.js. Render returned only status at health, 401 on anonymous private history and 103 consecutive balls in one replay. The public browser connected in 3135 ms and verified frames 7076–7086, offline recovery and all tested widths without page errors. Public auth guards passed. Push was unconfigured. A rollout probe took 42901 ms to return the previous backend. The stored log had a 232256 ms interruption at 7049. Cold start, deployment and database timing cannot be separated without hosting logs.
+
+The first post-rollout benchmark received 600/600 frames across 50 clients for 7060–7071 with no gaps, duplicates or order errors. Intervals averaged 3077.6 ms and peaked at 5860. Raw clock subtraction produced a negative minimum of -106 ms, average 245.8 ms, p95 3332 ms and max 6040 ms. These are uncalibrated diagnostics. This run failed both timing targets. The updated probe measures the server timestamp between client send and receive on ten health checks and reports offset uncertainty. It requires even the upper bound on maximum latency to be within one second. No timing samples are dropped.
+
+## Earlier baseline and isolated tests
+
 Baseline origin/main 2ebb952, public and read-only. Browser navigation through connection took 6697 ms including a 3638 ms page load, snapshot response by 4072 ms and history by 5292 ms. Socket opening started at 5524 ms. No cold boot was observed. Public load probe covered sequences 6681–6692 on 50 clients, 600 frames. First health 475 ms, match 283 ms, WS open mean 1141.5 ms, p95 1259 ms, max 1404 ms. Intervals averaged 2590.8 ms with max 3188. Observed delay averaged 187.7 ms with p95 282 and max 2366. Zero missing, duplicate, out-of-order or socket errors. Replay passed. The baseline failed both worst-case thresholds.
 
 Release candidate, isolated loopback MongoDB 8 and Java 21. Maven package passed 22 tests, zero skipped. Vite built 1585 modules. The isolated run opened 50 clients for 200 frames with p95 28 ms and max 29 ms. The automated cycle reached sequence 239 with two three-highlight recaps. The replay test verified every sequence across innings and match boundaries. Forced frame loss, duplicate and delay tests checked displayed scores and ordered commentary 241–255 over two connections. The first test version assumed a separate paint for each replayed score and counted an initial handshake delivery as live. It now verifies the actual dropped cursor and ordered DOM entries.
@@ -8,7 +20,7 @@ Two Chrome contexts exchanged chat both ways. An independent mobile viewport and
 
 One later two-JVM test timed out during startup. Sampling the shared replay boundary revealed a one-delivery difference in starting heads. The test now measures both heads first and compares identical sequence ranges. Rerun passed sequences 7–14. After reserving recap capacity, a fresh run passed 22 Java tests, then local WebSockets (200 frames at 36 ms p95 and 37 ms max), a 248-ball replay, browser sequence 250–264, refresh revocation and two JVMs serving the same sequence 268–275. Continuous failover and host saturation remain unverified.
 
-Reproduce with README commands. tests/fanout.mjs compares client wall time with the server timestamp taken before Mongo insert. It includes network and clock error. The probe uses 12 complete deliveries after all sockets open. It checks reconnect separately. A pass measures that sample only. Check tests/production.mjs for public browser validation. No production writes, personal test accounts or billing changes are needed.
+Reproduce with README commands. tests/fanout.mjs now compares calibrated client time with the server timestamp taken before Mongo insert. It includes network and clock error. The probe uses 12 complete deliveries after all sockets open. It checks reconnect separately. A pass measures that sample only. Check tests/production.mjs for public browser validation. No production writes, personal test accounts or billing changes are needed.
 
 ## Historical verification · December 23, 2026
 

@@ -14,6 +14,35 @@ import org.springframework.web.socket.*;
 
 class ReplayTest {
   @Test
+  void recentReplaySharesFramesAndIncludesAiPatch() throws Exception {
+    Engine engine = mock(Engine.class);
+    engine.game = Game.fresh();
+    var store = mock(Store.class);
+    var json = new ObjectMapper();
+    var hub = new Hub(engine, store, json);
+    hub.ball(Cricket.play(engine.game, "Wd"));
+    hub.commentary(1, "Updated line", "groq");
+    var socket = mock(WebSocketSession.class);
+    when(socket.getUri()).thenReturn(URI.create("ws://localhost/ws?matchId=demo&since=0&sync=1"));
+    when(socket.isOpen()).thenReturn(true);
+    var frames = new LinkedBlockingQueue<String>();
+    doAnswer(
+            i -> {
+              frames.add(((TextMessage) i.getArgument(0)).getPayload());
+              return null;
+            })
+        .when(socket)
+        .sendMessage(any());
+    hub.afterConnectionEstablished(socket);
+    assertEquals("sync", json.readTree(frames.poll(5, TimeUnit.SECONDS)).get("type").asText());
+    var replay = json.readTree(frames.poll(5, TimeUnit.SECONDS));
+    assertEquals(1, replay.get("seq").asInt());
+    assertEquals("Updated line", replay.get("commentary").asText());
+    verifyNoInteractions(store);
+    hub.close(socket);
+  }
+
+  @Test
   void incomingWhileReplayPaused() throws Exception {
     Engine engine = mock(Engine.class);
     engine.game = Game.fresh();

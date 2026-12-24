@@ -241,9 +241,7 @@ public class Groq implements Moderator {
                   query(where("_id").is(b.seq())),
                   new Update().set("source", source).set("commentary", out),
                   Ball.class);
-              hub.send(
-                  Map.of(
-                      "type", "commentary", "seq", b.seq(), "commentary", out, "source", source));
+              hub.commentary(b.seq(), out, source);
             });
   }
 }

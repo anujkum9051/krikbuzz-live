@@ -1,4 +1,5 @@
-// Public read-only probe, run once per deployment. Requires Node 22+ and a synced clock.
+// Public read-only probe. Requires Node 22+. Map a monotonic client clock
+// to the server timestamp, with explicit bounds for asymmetric network delay.
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const url = process.env.TEST_URL || "http://127.0.0.1:18085";
@@ -13,6 +14,28 @@ const api = async (path) => {
   return data;
 };
 const sockets = [];
+const nowMs = () => Math.round(performance.timeOrigin + performance.now());
+let lower = -Infinity,
+  upper = Infinity;
+async function calibrate() {
+  for (let i = 0; i < 5; i++) {
+    const t = nowMs();
+    const r = await fetch(url + "/api/health", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    const stop = nowMs();
+    assert(
+      r.ok && r.headers.has("x-kb-time"),
+      "Server time header unavailable",
+    );
+    const server = Number(r.headers.get("x-kb-time"));
+    await r.text();
+    lower = Math.max(lower, server - stop - 1);
+    upper = Math.min(upper, server - t + 1);
+  }
+  assert(lower <= upper, "Server clock shifted during measurement");
+}
 const stats = (arr) => {
   const a = [...arr].sort((x, y) => x - y);
   return {
@@ -35,7 +58,7 @@ function client(since) {
   };
   ws.onerror = () => errors++;
   ws.onmessage = ({ data }) => {
-    const now = Date.now(),
+    const now = nowMs(),
       b = JSON.parse(data);
     if (b.type === "ball")
       c.rows.push({ seq: b.seq, t: b.timestamp, delay: now - b.timestamp });
@@ -55,6 +78,7 @@ async function until(ok, ms = 30000) {
 try {
   const health = await api("health");
   assert.equal(health.status, "ok");
+  await calibrate();
   const g = (await api("matches")).matches[0];
   assert.equal(g.id, "demo");
   for (let i = 0; i < 50; i++) {
@@ -85,7 +109,10 @@ try {
     duplicates += list.length - ids.size;
     unordered += list.filter((b, i) => i && b.seq < list[i - 1].seq).length;
   }
-  const delay = stats(rows.flat().map((b) => b.delay));
+  await calibrate();
+  const offset = (lower + upper) / 2;
+  const uncertainty = (upper - lower) / 2;
+  const delay = stats(rows.flat().map((b) => b.delay + offset));
   const output = {
     connected: group.filter((c) => c.ws.readyState === 1).length,
     handshakeMs: stats(group.map((c) => c.open - c.start)),
@@ -93,6 +120,8 @@ try {
     end,
     deliveries: truth.length,
     intervalMs: stats(intervals),
+    clockOffsetMs: offset,
+    uncertaintyMs: uncertainty,
     delayMs: delay,
     missing,
     duplicates,
@@ -111,7 +140,7 @@ try {
   assert.equal(output.connected, 50);
   assert.equal(truth.length, 12);
   assert.equal(missing + duplicates + unordered + errors, 0);
-  assert(delay.min >= 0 && delay.max <= 1000);
+  assert(delay.min + uncertainty >= 0 && delay.max + uncertainty <= 1000);
   assert(Math.max(...intervals) <= 3000);
 } finally {
   sockets.forEach((c) => c.ws.close());

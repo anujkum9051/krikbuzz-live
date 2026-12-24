@@ -19,7 +19,9 @@ public class MatchApi {
   }
 
   @GetMapping("/health")
-  Object health() {
+  Object health(jakarta.servlet.http.HttpServletResponse response) {
+    response.setHeader("X-KB-Time", Long.toString(System.currentTimeMillis()));
+    response.setHeader("Cache-Control", "no-store");
     return Map.of("status", "ok");
   }
 

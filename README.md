@@ -88,7 +88,7 @@ node tests/fanout.mjs
 node tests/production.mjs
 ```
 
-The isolated suite passed 22 Java tests. The provider test verified a real Groq commentary line, a grounded run-rate response, moderation and a three-highlight recap. The initial production baseline received 600/600 frames, p95 282 ms and maximum 2366 ms. See [test evidence](TEST_RESULTS.md) for version-specific measurements. Two JVMs can share the Mongo clock and tail the durable log. Side events are local to each process. Redis, horizontal fan-out and guaranteed uptime remain outside the measured deployment.
+The isolated suite passed 23 Java tests. The provider test verified a real Groq commentary line, a grounded run-rate response, moderation and a three-highlight recap. The initial production baseline received 600/600 frames, p95 282 ms and maximum 2366 ms. See [test evidence](TEST_RESULTS.md) for version-specific measurements. Two JVMs can share the Mongo clock and tail the durable log. Side events are local to each process. Redis, horizontal fan-out and guaranteed uptime remain outside the measured deployment.
 
 ## Assumptions awaiting official confirmation
 

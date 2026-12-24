@@ -1,6 +1,6 @@
 # Competition hardening release
 
-Completed the authentication, replay, toss, contract, moderation, AI provenance, prediction award and cross-process clock checks. See README, REQUIREMENTS_CHECKLIST and TEST_RESULTS for source paths and commands. Sessions.java, tests/isolated.mjs, tests/sessions.mjs, tests/production.mjs and tests/fanout.mjs are new. Local Maven build passed 22 tests and the Vite build succeeded.
+Completed the authentication, replay, toss, contract, moderation, AI provenance, prediction award and cross-process clock checks. See README, REQUIREMENTS_CHECKLIST and TEST_RESULTS for source paths and commands. Sessions.java, tests/isolated.mjs, tests/sessions.mjs, tests/production.mjs and tests/fanout.mjs are new. Local Maven build passed 23 tests and the Vite build succeeded.
 
 Next task after release is a sustained production soak and review of private Render latency logs. Recheck uptime, browser cookie policies, quota, physical device notifications and microphone permissions. Redis is not configured. All older records below describe earlier versions.
 

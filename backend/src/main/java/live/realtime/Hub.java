@@ -19,6 +19,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
   final Engine engine;
   final Store store;
+  // Share a bounded, already-encoded prefix among simultaneous reconnects.
+  // A cold cache or older cursor always falls back to durable Mongo pages.
+  private final ConcurrentNavigableMap<Long, String> recent = new ConcurrentSkipListMap<>();
   final ObjectMapper json;
   final Map<WebSocketSession, BlockingQueue<String>> clients = new ConcurrentHashMap<>();
 
@@ -68,6 +71,12 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
   void pump(WebSocketSession s, BlockingQueue<String> q, long cursor, long end) {
     try {
       while (cursor < end && s.isOpen()) {
+        var cached = recent.get(cursor + 1);
+        if (cached != null) {
+          s.sendMessage(new TextMessage(cached));
+          cursor++;
+          continue;
+        }
         var page = store.page(cursor, end);
         if (page.isEmpty()) return;
         for (var b : page) {
@@ -122,9 +131,27 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
     }
   }
 
+  public void commentary(long seq, String text, String source) {
+    recent.computeIfPresent(
+        seq,
+        (id, old) -> {
+          try {
+            var line = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(old);
+            return json.writeValueAsString(line.put("commentary", text).put("source", source));
+          } catch (Exception e) {
+            return null;
+          }
+        });
+    send(Map.of("type", "commentary", "seq", seq, "commentary", text, "source", source));
+  }
+
   public void send(Object event) {
     try {
       String msg = json.writeValueAsString(event);
+      if (event instanceof Ball b) {
+        recent.put(b.seq(), msg);
+        while (recent.size() > 128) recent.pollFirstEntry();
+      }
       clients.forEach(
           (s, q) -> {
             if (!q.offer(msg)) Thread.startVirtualThread(() -> close(s));
