@@ -36,7 +36,7 @@ class EngineTest {
     assertEquals(3, Picks.upcoming(g));
     assertEquals(1, f.overRuns);
     assertTrue(Facts.lines(g).get("firstBoundary").contains("1 fours and 1 sixes"));
-    assertTrue(Facts.lines(g).get("firstTop").contains("R Shah"));
+    assertTrue(Facts.lines(g).get("firstTop").contains(f.players.get(1).name));
   }
 
   @Test
@@ -74,7 +74,10 @@ class EngineTest {
     assertEquals(2, e.game.cycle);
     var order = inOrder(db, s, bus);
     order.verify(db).insert(any(Ball.class));
-    order.verify(s).checkpoint(e.game);
     order.verify(bus).publishEvent(any(Ball.class));
+    order.verify(s).checkpoint(e.game);
+    assertEquals("done", e.game.previousResult);
+    assertEquals(
+        e.game.decision.equals("bat") ? e.game.first.team : e.game.second.team, e.game.tossWinner);
   }
 }

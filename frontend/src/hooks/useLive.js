@@ -58,15 +58,7 @@ export function useLive() {
         const g = (await api("/matches")).matches[0];
         if (closed) return;
         if (!stream) {
-          const history = await api(
-            match + "/balls?since=" + Math.max(0, g.seq - 60),
-          );
-          if (closed) return;
-          const balls = history.balls
-            .filter((b) => b.seq <= g.seq && b.cycle === g.cycle)
-            .reverse();
-          if (g.seq && balls[0]?.seq !== g.seq) return retry();
-          setView({ game: g, balls });
+          setView({ game: g, balls: [] });
           stream = deliveryStream(g.seq, display, busy);
         }
         // Never move the cursor backwards if a reconnect hits a lagging replica.
@@ -77,19 +69,55 @@ export function useLive() {
         const socket = new WebSocket(
           base.replace(/^http/, "ws") +
             "/ws?matchId=demo&since=" +
-            stream.cursor,
+            stream.cursor +
+            "&sync=1",
         );
         ws = socket;
         const active = () =>
           !closed && ws === socket && socket.readyState === WebSocket.OPEN;
+        let watchdog;
+        const watch = () => {
+          clearTimeout(watchdog);
+          watchdog = setTimeout(() => {
+            if (ws === socket) {
+              ws = null;
+              socket.close();
+              retry();
+            }
+          }, 15000);
+        };
+        watch();
         socket.onclose = () => {
+          clearTimeout(watchdog);
           if (ws !== socket) return;
           ws = null;
           retry();
         };
         socket.onopen = () => {
           if (!active()) return;
+          setCatchingUp(true);
           statusTo("Connected");
+          // Backfill independently. New socket deliveries always win over older HTTP snapshots.
+          api(match + "/balls?since=" + Math.max(0, g.seq - 60))
+            .then(({ balls }) => {
+              if (active())
+                setView((v) => ({
+                  ...v,
+                  balls: [
+                    ...new Map(
+                      [...balls, ...v.balls]
+                        .filter(
+                          (b) =>
+                            b.cycle === v.game.cycle && b.seq <= v.game.seq,
+                        )
+                        .map((b) => [b.seq, b]),
+                    ).values(),
+                  ]
+                    .sort((a, b) => b.seq - a.seq)
+                    .slice(0, 60),
+                }));
+            })
+            .catch(() => {});
           api(match + "/summaries?cycle=" + g.cycle)
             .then((data) => {
               if (active())
@@ -117,14 +145,19 @@ export function useLive() {
         };
         socket.onmessage = ({ data }) => {
           if (!active()) return;
+          watch();
           let b;
           try {
             b = JSON.parse(data);
           } catch {
             return socket.close();
           }
+          if (b.type === "sync") {
+            head = Math.max(head, b.seq);
+            busy(stream.visible < stream.cursor);
+          }
           if (b.type === "ball") {
-            if (!stream.push(b)) return socket.close();
+            if (!stream.push(b, b.seq <= head)) return socket.close();
             delay = 500;
           }
           if (b.type === "commentary" && !stream.patch(b)) {
@@ -159,8 +192,22 @@ export function useLive() {
         retry();
       }
     }
+    const offline = () => {
+      statusTo("Reconnecting");
+      ws?.close();
+    };
+    const online = () => {
+      if (timer != null) {
+        clearTimeout(timer);
+        connect();
+      }
+    };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
     connect();
     return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
       closed = true;
       clearTimeout(timer);
       stream?.stop();

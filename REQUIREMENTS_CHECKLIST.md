@@ -1,4 +1,25 @@
-# Requirements traceability
+# Release evidence matrix
+
+IDs follow the supplied brief. No official marking attachment was present. Verification uses the local test server unless explicitly identified as public.
+
+| Item | Code paths | Evidence and limits |
+|---|---|---|
+| M1 Authentication | Auth, Sessions, Security, services/api.js, main.jsx | tests/live, sessions, isolated exercise FAN isolation, signup, access expiry, cookie persistence, logout and restarts. Cross-site browser policy varies. |
+| M2 Simulator | DeliveryClock, Engine, Game, Store, Cricket | EngineTest, RecoveryTest, cycle and replay-sync cover transitions, free hits, tie and checkpoints. Public uptime depends on host. |
+| M3 WebSockets | Hub, useLive, deliveryStream | ReplayTest, sync, fanout, isolated. Baseline exceeded latency limits. Check latest measurement before claiming compliance. |
+| M4 Predictions | Game.predictionWindow, Picks, usePredictions, Fans | PredictionTest covers all nine award combinations, extras, partial and void overs, recovery. predictions.mjs runs a three-view wager and settlement. |
+| M5 Chat | Chat, Groq | live and chat-browser verify HTTP 422/429, persistence and two-way delivery. Provider probe verifies moderation. |
+| M6 AI | Groq, Budget, Facts | GroundingTest, BudgetTest and provider. Verified provider rate answer, commentary and moderation in isolation. Quota fallback is expected. |
+| M7 Product quality | Dashboard, Fans, tests/isolated and production | Desktop and emulated widths, keyboard labels and offline checks. No real-device accessibility certification. |
+| G1 Innings summary | Summaries | cycle checks three lines for both innings. Real provider test accepted three different verified highlight keys. |
+| G2 Voice | Fans.Ask | browser.mjs injects a SpeechRecognition callback. Live microphone unverified. |
+| Bonus offline | sw.js, manifest.webmanifest, useLive | dashboard.test and production check saved scorecard. |
+| Bonus wicket alerts | Wickets, WicketAlerts, sw.js | WicketsTest checks signed requests. No device receipt test. |
+| Bonus scaling | DeliveryClock, Hub.recovered | Two local JVMs share MongoDB and reproduce the same delivery sequence. Redis pub/sub absent. No distributed chat or end-to-end high-scale claim. |
+
+## Earlier evidence (historical)
+
+
 
 Status describes local evidence only. Marks remain for the judges to determine.
 

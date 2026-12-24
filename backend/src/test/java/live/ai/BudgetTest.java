@@ -6,6 +6,15 @@ import org.junit.jupiter.api.Test;
 
 class BudgetTest {
   @Test
+  void reserveSummary() {
+    var b = new Budget(10, 100);
+    for (int i = 0; i < 3; i++) assertTrue(b.takeFor(i, "Compose"));
+    assertFalse(b.takeFor(4, "Compose"));
+    assertTrue(b.takeFor(5, "Build an innings recap"));
+    assertTrue(b.takeFor(6, "Classify"));
+  }
+
+  @Test
   void reserve() {
     var b = new Budget(2, 4);
     assertTrue(b.take(0, true));

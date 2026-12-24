@@ -126,16 +126,20 @@ try {
     "Late rejected, next pick accepted while previous pending, mobile reconnect passed",
   );
   while (!g.first.done && g.first.legal < start.over * 6) await step();
-  const expected = g.first.overRuns >= 6 && g.first.overRuns <= 10 ? 10 : 0;
+  const expected = g.first.overRuns >= 6 && g.first.overRuns <= 10 ? 10 : 3;
+  await new Promise((resolve) => setTimeout(resolve, 400));
   const p = (await history()).predictions.find((x) => x.over === start.over);
   assert.equal(p.points, expected);
   assert.equal(p.runs, g.first.overRuns);
   await Promise.all(
     pages.map(async (view) => {
       await view
-        .getByText(expected ? "Correct · +10 pts" : "Incorrect · 0 pts", {
-          exact: true,
-        })
+        .getByText(
+          expected === 10 ? "Correct · +10 pts" : "Adjacent · +3 pts",
+          {
+            exact: true,
+          },
+        )
         .waitFor();
       assert.equal(await view.getByText("Pending", { exact: true }).count(), 1);
       assert(

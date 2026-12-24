@@ -20,7 +20,7 @@ public class DeliveryClock {
   private long wake;
   private boolean leading;
 
-  public DeliveryClock(Engine engine, Store store, @Value("${TICK_MS:2500}") long interval) {
+  public DeliveryClock(Engine engine, Store store, @Value("${TICK_MS:2750}") long interval) {
     this.engine = engine;
     this.store = store;
     if (interval <= 0) throw new IllegalArgumentException("TICK_MS must be positive");
@@ -29,7 +29,7 @@ public class DeliveryClock {
 
   // Check locally between deadlines. Unlike fixed-rate catch-up, a slow tick never
   // creates a backlog of scheduled deliveries. No DB calls while the clock sleeps.
-  @Scheduled(fixedDelay = 50, initialDelayString = "${FIRST_TICK_MS:2500}")
+  @Scheduled(fixedDelay = 50, initialDelayString = "${FIRST_TICK_MS:2750}")
   public synchronized void pulse() {
     long start = System.nanoTime();
     if (wake != 0 && start - wake < 0) return;
@@ -47,17 +47,31 @@ public class DeliveryClock {
   boolean claim() {
     // Server time avoids comparing clocks on different hosts. Give the previous
     // writer a short renewal window so a standby normally only tails the log.
-    var grace = new Document("$cond", List.of(
-        new Document("$eq", List.of("$owner", owner)), 0L, Math.min(350L, interval / 4)));
-    var deadline = new Document("$add", List.of(
-        new Document("$ifNull", List.of("$next", new java.util.Date(0))), grace));
+    var grace =
+        new Document(
+            "$cond",
+            List.of(
+                new Document("$eq", List.of("$owner", owner)), 0L, Math.min(350L, interval / 4)));
+    var deadline =
+        new Document(
+            "$add",
+            List.of(new Document("$ifNull", List.of("$next", new java.util.Date(0))), grace));
     var due = new Document("$gte", List.of("$$NOW", deadline));
-    var fields = new Document("owner", new Document("$cond", List.of(due, owner, "$owner")))
-        .append("next", new Document("$cond", List.of(
-            due, new Document("$add", List.of("$$NOW", interval)), "$next")));
-    var result = store.db.getCollection("simulation_clock").updateOne(
-        new Document("_id", "demo"), List.of(new Document("$set", fields)),
-        new UpdateOptions().upsert(true));
+    var fields =
+        new Document("owner", new Document("$cond", List.of(due, owner, "$owner")))
+            .append(
+                "next",
+                new Document(
+                    "$cond",
+                    List.of(due, new Document("$add", List.of("$$NOW", interval)), "$next")));
+    var result =
+        store
+            .db
+            .getCollection("simulation_clock")
+            .updateOne(
+                new Document("_id", "demo"),
+                List.of(new Document("$set", fields)),
+                new UpdateOptions().upsert(true));
     return result.getUpsertedId() != null || result.getModifiedCount() == 1;
   }
 }

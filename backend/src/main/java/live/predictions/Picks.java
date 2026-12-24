@@ -43,7 +43,11 @@ public class Picks {
       Integer runs,
       Boolean voided) {}
 
-  public record Bet(long cycle, int innings, int over, String bucket) {}
+  public record Bet(Long cycle, int innings, int over, String bucket) {
+    public Bet(long cycle, int innings, int over, String bucket) {
+      this(Long.valueOf(cycle), innings, over, bucket);
+    }
+  }
 
   final Engine engine;
   final Store store;
@@ -81,15 +85,15 @@ public class Picks {
     synchronized (engine) {
       engine.synchronizeHead();
       Game g = engine.game;
-      if (!new Game.Window(b.cycle, b.innings, b.over).equals(g.predictionWindow()))
-        throw new ResponseStatusException(CONFLICT);
+      if (!new Game.Window(b.cycle == null ? g.cycle : b.cycle, b.innings, b.over)
+          .equals(g.predictionWindow())) throw new ResponseStatusException(CONFLICT);
       if (!Arrays.asList("0-5", "6-10", "11+").contains(b.bucket))
         throw new ResponseStatusException(BAD_REQUEST);
       var saved =
           store.db.insert(
               new Pick(
                   null,
-                  b.cycle,
+                  g.cycle,
                   b.innings,
                   b.over,
                   jwt.getSubject(),
@@ -104,7 +108,21 @@ public class Picks {
     }
   }
 
+  private final java.util.concurrent.ExecutorService worker =
+      java.util.concurrent.Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
+
+  @jakarta.annotation.PreDestroy
+  void shutdown() {
+    worker.shutdown();
+  }
+
   @EventListener
+  public void enqueue(Ball b) {
+    if (b.state().current().done
+        || b.state().current().legal % 6 == 0 && Cricket.legal(b.outcome()))
+      worker.execute(() -> settle(b));
+  }
+
   public void settle(Ball b) {
     var f = b.state().current();
     if (f.done || f.legal % 6 == 0 && Cricket.legal(b.outcome())) {
@@ -122,7 +140,7 @@ public class Picks {
                     .is(bucket)
                     .and("points")
                     .is(null)),
-            Update.update("points", bucket.equals(winner) ? 10 : 0).set("runs", f.overRuns),
+            Update.update("points", award(bucket, winner)).set("runs", f.overRuns),
             Pick.class);
       if (f.done) {
         store.db.updateMulti(
@@ -142,10 +160,28 @@ public class Picks {
     }
   }
 
+  static int award(String pick, String winner) {
+    var order = List.of("0-5", "6-10", "11+");
+    return switch (Math.abs(order.indexOf(pick) - order.indexOf(winner))) {
+      case 0 -> 10;
+      case 1 -> 3;
+      default -> 0;
+    };
+  }
+
   @EventListener({
     org.springframework.boot.context.event.ApplicationReadyEvent.class,
     Engine.Recovered.class
   })
+  public void retry() {
+    worker.execute(this::recover);
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000, initialDelay = 60000)
+  public void reconcile() {
+    retry();
+  }
+
   public void recover() {
     var seen = new HashSet<Game.Window>();
     for (var p : store.db.find(query(where("points").is(null)), Pick.class)) {

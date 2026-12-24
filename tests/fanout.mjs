@@ -1,0 +1,118 @@
+// Public read-only probe, run once per deployment. Requires Node 22+ and a synced clock.
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+const url = process.env.TEST_URL || "http://127.0.0.1:18085";
+const api = async (path) => {
+  let t = Date.now();
+  const r = await fetch(url + "/api/" + path, {
+    signal: AbortSignal.timeout(90000),
+  });
+  assert.equal(r.status, 200);
+  const data = await r.json();
+  console.log(path, Date.now() - t, "ms");
+  return data;
+};
+const sockets = [];
+const stats = (arr) => {
+  const a = [...arr].sort((x, y) => x - y);
+  return {
+    n: a.length,
+    min: a[0],
+    mean: Math.round((a.reduce((s, n) => s + n, 0) / a.length) * 10) / 10,
+    p95: a[Math.ceil(a.length * 0.95) - 1],
+    max: a.at(-1),
+  };
+};
+let errors = 0;
+function client(since) {
+  const ws = new WebSocket(
+    url.replace(/^http/, "ws") + "/ws?matchId=demo&since=" + since,
+  );
+  const c = { ws, start: Date.now(), rows: [] };
+  sockets.push(c);
+  ws.onopen = () => {
+    c.open = Date.now();
+  };
+  ws.onerror = () => errors++;
+  ws.onmessage = ({ data }) => {
+    const now = Date.now(),
+      b = JSON.parse(data);
+    if (b.type === "ball")
+      c.rows.push({ seq: b.seq, t: b.timestamp, delay: now - b.timestamp });
+  };
+  return c;
+}
+async function until(ok, ms = 30000) {
+  let t = Date.now();
+  while (!ok()) {
+    if (Date.now() - t > ms)
+      throw Error(
+        "Timeout " + sockets.filter((c) => c.open).length + " connected",
+      );
+    await sleep(50);
+  }
+}
+try {
+  const health = await api("health");
+  assert.equal(health.status, "ok");
+  const g = (await api("matches")).matches[0];
+  assert.equal(g.id, "demo");
+  for (let i = 0; i < 50; i++) {
+    client(g.seq);
+    await sleep(40);
+  }
+  const group = sockets.slice();
+  await until(() => group.every((c) => c.ws.readyState === 1));
+  const baseline = (await api("matches")).matches[0].seq;
+  const end = baseline + 12;
+  await until(() => group.some((c) => c.rows.at(-1)?.seq >= end), 60000);
+  await sleep(1800);
+  const rows = group.map((c) =>
+    c.rows.filter((b) => b.seq > baseline && b.seq <= end),
+  );
+  const truth = (
+    await api("matches/demo/balls?since=" + baseline)
+  ).balls.filter((b) => b.seq <= end);
+  const intervals = truth
+    .slice(1)
+    .map((b, i) => b.timestamp - truth[i].timestamp);
+  let missing = 0,
+    duplicates = 0,
+    unordered = 0;
+  for (const list of rows) {
+    const ids = new Set(list.map((b) => b.seq));
+    missing += truth.filter((b) => !ids.has(b.seq)).length;
+    duplicates += list.length - ids.size;
+    unordered += list.filter((b, i) => i && b.seq < list[i - 1].seq).length;
+  }
+  const delay = stats(rows.flat().map((b) => b.delay));
+  const output = {
+    connected: group.filter((c) => c.ws.readyState === 1).length,
+    handshakeMs: stats(group.map((c) => c.open - c.start)),
+    baseline,
+    end,
+    deliveries: truth.length,
+    intervalMs: stats(intervals),
+    delayMs: delay,
+    missing,
+    duplicates,
+    unordered,
+    errors,
+  };
+  console.log(JSON.stringify(output));
+  group.forEach((c) => c.ws.close());
+  const back = client(end - 5);
+  await until(() => back.rows.length >= 7);
+  assert.deepEqual(
+    back.rows.slice(0, 7).map((x) => x.seq),
+    Array.from({ length: 7 }, (_, i) => end - 4 + i),
+  );
+  console.log("Replay and live handoff passed");
+  assert.equal(output.connected, 50);
+  assert.equal(truth.length, 12);
+  assert.equal(missing + duplicates + unordered + errors, 0);
+  assert(delay.min >= 0 && delay.max <= 1000);
+  assert(Math.max(...intervals) <= 3000);
+} finally {
+  sockets.forEach((c) => c.ws.close());
+}

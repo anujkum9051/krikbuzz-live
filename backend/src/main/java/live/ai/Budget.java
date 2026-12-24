@@ -11,6 +11,19 @@ public class Budget {
       minute = new ArrayDeque<>(),
       automatic = new ArrayDeque<>();
   private long retry;
+  private final ArrayDeque<Long> commentary = new ArrayDeque<>();
+
+  // Leave part of the background allowance for innings highlights.
+  synchronized boolean takeFor(long now, String task) {
+    if (!task.startsWith("Compose")) return take(now, task.startsWith("Build an innings"));
+    expire(commentary, now - 86400000);
+    if (commentary.size() >= Math.max(1, rpd / 3)
+        || commentary.stream().filter(t -> t > now - 60000).count() >= Math.max(1, rpm / 3))
+      return false;
+    if (!take(now, true)) return false;
+    commentary.add(now);
+    return true;
+  }
 
   public Budget(@Value("${GROQ_RPM:10}") int rpm, @Value("${GROQ_RPD:100}") int rpd) {
     this.rpm = rpm;

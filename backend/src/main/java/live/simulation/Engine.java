@@ -46,8 +46,7 @@ public class Engine {
         throw new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.CONFLICT, "Pause before stepping");
       step();
-    }
-    else if (action.equals("pause") || action.equals("resume")) {
+    } else if (action.equals("pause") || action.equals("resume")) {
       var next = copy();
       next.paused = action.equals("pause");
       store.checkpoint(next);
@@ -64,6 +63,7 @@ public class Engine {
     if (!next.result.isEmpty()) {
       next = Game.fresh();
       next.cycle = game.cycle + 1;
+      next.previousResult = game.result;
       next.seq = game.seq;
       next.paused = game.paused;
     } else if (next.first.done) next.innings = 2;
@@ -82,10 +82,11 @@ public class Engine {
     }
     game = next;
     try {
-      store.checkpoint(next);
-    } finally {
-      // The insert is the commit point. A checkpoint outage cannot undo it.
+      // An acknowledged immutable ball includes the full score. Do not wait on
+      // a redundant checkpoint round trip before notifying the socket queues.
       bus.publishEvent(b);
+    } finally {
+      store.checkpoint(next);
     }
   }
 }

@@ -34,12 +34,25 @@ public class Security {
   @Bean
   SecurityFilterChain chain(
       HttpSecurity http,
+      live.auth.Sessions sessions,
       SecretKeySpec key,
       @Value("${FRONTEND_URL:http://localhost:5173}") String origin)
       throws Exception {
     var cors = new CorsConfiguration();
     cors.setAllowedOrigins(List.of(origin));
-    cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    cors.setAllowCredentials(true);
+    cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-KB-Session"));
+    var decoder = NimbusJwtDecoder.withSecretKey(key).build();
+    decoder.setJwtValidator(
+        new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<Jwt>(
+            JwtValidators.createDefault(),
+            new JwtClaimValidator<String>("sid", id -> id != null),
+            jwt ->
+                sessions.valid(jwt)
+                    ? org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success()
+                    : org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                        new org.springframework.security.oauth2.core.OAuth2Error(
+                            "invalid_token"))));
     cors.setAllowedMethods(List.of("GET", "POST"));
     return http.csrf(c -> c.disable())
         .cors(c -> c.configurationSource(r -> cors))
@@ -56,8 +69,7 @@ public class Security {
                     .hasAuthority("SCOPE_ADMIN")
                     .anyRequest()
                     .authenticated())
-        .oauth2ResourceServer(
-            c -> c.jwt(j -> j.decoder(NimbusJwtDecoder.withSecretKey(key).build())))
+        .oauth2ResourceServer(c -> c.jwt(j -> j.decoder(decoder)))
         .build();
   }
 }

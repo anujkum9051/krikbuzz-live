@@ -54,6 +54,14 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
       }
       clients.put(s, q);
     }
+    if ("1".equals(params.getFirst("sync"))) {
+      try {
+        s.sendMessage(new TextMessage(json.writeValueAsString(Map.of("type", "sync", "seq", end))));
+      } catch (Exception ex) {
+        close(s);
+        return;
+      }
+    }
     Thread.startVirtualThread(() -> pump(s, q, since, end));
   }
 
@@ -68,7 +76,7 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
         }
       }
       while (s.isOpen()) {
-        String msg = q.poll(20, TimeUnit.SECONDS);
+        String msg = q.poll(6, TimeUnit.SECONDS);
         s.sendMessage(new TextMessage(msg == null ? "{\"type\":\"ping\"}" : msg));
       }
     } catch (Exception ignored) {

@@ -100,7 +100,7 @@ try {
   );
   assert.equal(hist.length, 5);
   console.log("ordered reconnect and replay OK");
-  const msg = (message) => ({ message });
+  const msg = (text) => ({ text });
   await api(path + "/chat", msg("you idiot"), token, 422);
   for (let i = 0; i < 5; i++)
     await api(path + "/chat", msg("Go team " + i), token);
@@ -129,7 +129,6 @@ try {
   )
     await step();
   const bet = {
-    cycle: g.cycle,
     innings: g.innings,
     over: frame().legal / 6 + 1,
     bucket: "6-10",
@@ -152,6 +151,7 @@ try {
   });
   await api(path + "/predictions", bet, late.token, 409);
   while (!frame().done && frame().legal < bet.over * 6) await step();
+  await wait(500);
   const rows = await api(path + "/leaderboard");
   const winner =
     frame().overRuns < 6

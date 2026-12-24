@@ -8,7 +8,7 @@ export function deliveryStream(start, display, pending, clock = globalThis) {
   const queue = new Map();
   function schedule() {
     if (!queue.size || timer != null) return;
-    const spacing = queue.size > 3 ? 300 : queue.size > 1 ? 1900 : 2450;
+    const spacing = 200;
     const delay = Math.max(0, last + spacing - clock.performance.now());
     function drain() {
       timer = null;
@@ -30,7 +30,7 @@ export function deliveryStream(start, display, pending, clock = globalThis) {
     get visible() {
       return visible;
     },
-    push(ball) {
+    push(ball, replay = false) {
       if (
         !Number.isSafeInteger(ball.seq) ||
         ball.seq !== ball.state?.seq ||
@@ -42,6 +42,16 @@ export function deliveryStream(start, display, pending, clock = globalThis) {
       if (ball.seq !== cursor + 1) return false;
       queue.set(ball.seq, ball);
       cursor = ball.seq;
+      if (replay) {
+        clock.clearTimeout(timer);
+        timer = null;
+        while (visible < cursor) {
+          display(queue.get(++visible));
+          queue.delete(visible);
+        }
+        pending(false);
+        return true;
+      }
       if (queue.size === 4) {
         clock.clearTimeout(timer);
         timer = null;

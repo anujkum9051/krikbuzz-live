@@ -19,6 +19,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 class PredictionTest {
   @Test
+  void scores() {
+    var buckets = java.util.List.of("0-5", "6-10", "11+");
+    for (int i = 0; i < 3; i++)
+      for (int j = 0; j < 3; j++)
+        assertEquals(
+            i == j ? 10 : Math.abs(i - j) == 1 ? 3 : 0,
+            Picks.award(buckets.get(i), buckets.get(j)));
+  }
+
+  @Test
   void everyDeliveryLocksEvenBeforeFirstLegalBall() {
     var g = Game.fresh();
     for (int over = 1; over <= 20; over++) {
@@ -92,7 +102,7 @@ class PredictionTest {
       assertNull(history.get(0).points());
       assertEquals(10, history.get(1).points());
       assertEquals(6, history.get(1).runs());
-      assertEquals(0, picks.history(b).getBody().predictions().getFirst().points());
+      assertEquals(3, picks.history(b).getBody().predictions().getFirst().points());
       g.first.wickets = 9;
       db.insert(Cricket.play(g, "1"));
       picks.predict(new Picks.Bet(1, 1, 3, "0-5"), a);

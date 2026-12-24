@@ -6,6 +6,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document("matches")
 public class Game {
   public String id = "demo", result = "";
+  public String tossWinner, decision, previousResult;
   public long seq, cycle = 1;
   public int innings = 1, target;
   public boolean paused;
@@ -73,6 +74,15 @@ public class Game {
         p.name = n;
         f.players.add(p);
       }
+    }
+    var rng = java.util.concurrent.ThreadLocalRandom.current();
+    boolean home = rng.nextBoolean(), bat = rng.nextBoolean();
+    g.tossWinner = home ? g.first.team : g.second.team;
+    g.decision = bat ? "bat" : "bowl";
+    if (home != bat) {
+      Frame tmp = g.first;
+      g.first = g.second;
+      g.second = tmp;
     }
     return g;
   }

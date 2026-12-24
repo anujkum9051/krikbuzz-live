@@ -1,10 +1,18 @@
 # Five-minute judging demo
 
 1. Open the match centre in two tabs. Identify the score, current over, active batters and live connection. Show both tabs updating, then inspect Scorecard.
-2. Register a fan. Choose a prediction for the displayed innings and over. The first delivery, including an extra, closes that over. Wait for its last legal ball and inspect the leaderboard. Correct picks earn ten points.
+2. Register a fan. Choose a prediction for the displayed innings and over. The first delivery, including an extra, closes that over. Wait for its last legal ball and inspect the leaderboard. Correct picks earn ten points, neighboring buckets earn three and the opposite extreme earns zero. Show Your picks on a second device.
 3. Send a cheer and show it in the second tab. Ask “Who is the top scorer?” and compare the answer with Scorecard. Point out the source label. Voice dictation fills the question on supported browsers.
 4. In browser developer tools take one tab offline, watch the other advance, then reconnect. Compare network WebSocket frame sequences. A reload after a successful production visit should retain the last score. Check that the connection is live before treating it as current.
-5. In a separate browser profile log in as the bootstrap admin. Pause, step once, then resume. Never leave the judged match paused.
+5. On an isolated server only, in a separate browser profile log in as the bootstrap admin. Pause, step once, then resume. Never leave the judged match paused.
+
+## Which files should I show?
+
+- Start in simulation/DeliveryClock.java and simulation/Engine.java. The Mongo clock decides who may tick. Cricket.play updates a copy. An acknowledged ball includes its full post-delivery snapshot. Checkpoint repair cannot invent a second outcome.
+- Open matches/Game.java for the toss and predictionWindow. At 10.0 the next choice is 11. After a wide at 10.0 it is 12, even though legal balls still show 60.
+- Open predictions/Picks.java. The unique key prevents two picks and points must still be null before settlement. Show the 10/3/0 tests in PredictionTest.
+- In auth/Sessions.java the database retains a digest, never the raw cookie. A live session is checked on protected requests. services/api.js refreshes once on unauthorized responses. Network outages retry without erasing the current session.
+- Run tests/isolated.mjs for the two-process demonstration. Only the durable ball stream was tested across instances. Redis is a future option for ephemeral events.
 
 ## How do fans catch up in order?
 

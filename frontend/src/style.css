@@ -415,6 +415,9 @@ aside {
   gap: 10px;
   flex-wrap: wrap;
 }
+.toss {display:block;color:#b5c6d4;line-height:1.5;font-weight:400;animation:toss-in .35s ease-out}
+@keyframes toss-in {from {opacity:.25} to {opacity:1}}
+@media(prefers-reduced-motion:reduce){.toss{animation:none}}
 .situation > span {
   color: #6feebc;
 }

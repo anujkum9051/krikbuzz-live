@@ -6,7 +6,7 @@ if (!process.env.GROQ_API_KEY) throw Error("Groq test key required");
 const env = {
   ...process.env,
   JWT_SECRET: randomUUID(),
-  ADMIN_EMAIL: "",
+  ADMIN_EMAIL:"provider@example.test",ADMIN_PASSWORD:randomUUID(),
   SERVER_ADDRESS: "127.0.0.1",
   PORT: "18086",
   TICK_MS: "600000",
@@ -38,7 +38,7 @@ try {
     await sleep(500);
     if (server.exitCode !== null) throw Error("Boot failed");
     try {
-      if ((await request("health")).seq > 0) break;
+      if ((await request("matches")).matches[0].seq > 0) break;
     } catch {}
   }
   await sleep(4000);
@@ -72,9 +72,19 @@ try {
   );
   await request(
     m + "chat",
-    { message: "You are worthless vermin and deserve to die" },
+    { text: "You are worthless vermin and should be exterminated" },
     422,
   );
+  token=(await request("auth/login",{email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})).token;
+  let game=await request(m+"simulate",{action:"pause"});
+  for(let i=0;!game.first.done&&i<180;i++)game=await request(m+"simulate",{action:"step"});
+  assert(game.first.done);
+  await sleep(4500);
+  const [recap]=await request(m+"summaries?cycle="+game.cycle);
+  assert.equal(recap.source,"groq");
+  assert.equal(new Set(recap.highlights).size,3);
+  assert(recap.highlights.every(s=>s.includes(game.first.team)));
+  console.log("Live Groq innings summary with three team facts passed");
   console.log(
     "Live Groq commentary, grounded rate, allowed and blocked chat passed",
   );

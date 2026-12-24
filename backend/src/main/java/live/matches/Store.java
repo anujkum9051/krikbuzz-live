@@ -29,10 +29,18 @@ public class Store {
     var saved = db.findById("demo", Game.class);
     var last =
         db.findOne(
-            query(where("_id").gte(1L)).with(Sort.by("_id").descending()).limit(1),
-            Ball.class);
-    if (last == null || (saved != null && saved.seq > last.seq()))
-      return saved == null ? Game.fresh() : saved;
+            query(where("_id").gte(1L)).with(Sort.by("_id").descending()).limit(1), Ball.class);
+    if (last == null && saved == null) {
+      // Persist the first toss once so restoring an empty match never redraws it.
+      var initial = Game.fresh();
+      try {
+        db.insert(initial);
+        return initial;
+      } catch (DuplicateKeyException raced) {
+        return Objects.requireNonNull(db.findById("demo", Game.class));
+      }
+    }
+    if (last == null || (saved != null && saved.seq > last.seq())) return saved;
 
     var state = last.state();
     if (state == null) {
@@ -49,7 +57,10 @@ public class Store {
   public void checkpoint(Game state) {
     // A delayed checkpoint must not roll back a newer simulator during a deploy.
     var filter =
-        query(where("_id").is(state.id).orOperator(where("seq").lte(state.seq), where("seq").is(null)));
+        query(
+            where("_id")
+                .is(state.id)
+                .orOperator(where("seq").lte(state.seq), where("seq").is(null)));
     try {
       db.replace(filter, state, ReplaceOptions.replaceOptions().upsert(), "matches");
     } catch (DuplicateKeyException conflict) {

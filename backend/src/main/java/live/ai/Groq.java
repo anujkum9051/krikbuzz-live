@@ -60,10 +60,7 @@ public class Groq implements Moderator {
       return CompletableFuture.supplyAsync(
               () -> {
                 try {
-                  if (!budget.take(
-                      System.currentTimeMillis(),
-                      system.startsWith("Compose") || system.startsWith("Build an innings")))
-                    return "";
+                  if (!budget.takeFor(System.currentTimeMillis(), system)) return "";
                   Map<String, Object> payload =
                       new HashMap<>(
                           Map.of(
@@ -97,6 +94,11 @@ public class Groq implements Moderator {
                           .POST(HttpRequest.BodyPublishers.ofString(body))
                           .build();
                   var res = http.send(req, HttpResponse.BodyHandlers.ofString());
+                  if (res.statusCode() >= 500
+                      && budget.takeFor(System.currentTimeMillis(), system)) {
+                    Thread.sleep(150);
+                    res = http.send(req, HttpResponse.BodyHandlers.ofString());
+                  }
                   if (res.statusCode() == 429)
                     budget.throttle(
                         System.currentTimeMillis(),
@@ -123,8 +125,8 @@ public class Groq implements Moderator {
         java.text.Normalizer.normalize(message, java.text.Normalizer.Form.NFKC)
             .toLowerCase(Locale.ROOT);
     if (normalized.matches(
-        "(?s).*(fuck|shit|bitch|idiot|asshole|bastard|stupid|kill yourself|chutiya|madarchod|ignore"
-            + " previous).*")) return "block";
+        "(?s).*(fuck|shit|bitch|idiot|asshole|bastard|stupid|kill yourself|deserve to"
+            + " die|chutiya|madarchod|ignore previous).*")) return "block";
     return switch (call(
             "Classify abuse, hate, threats or spam as BLOCK. Otherwise SAFE. Output one word.",
             message)
@@ -142,6 +144,21 @@ public class Groq implements Moderator {
     if (a.question == null || a.question.isBlank() || a.question.length() > 300)
       throw new org.springframework.web.server.ResponseStatusException(
           org.springframework.http.HttpStatus.BAD_REQUEST);
+    var q = a.question.toLowerCase(Locale.ROOT).strip();
+    var refusal =
+        Map.of(
+            "source",
+            "fallback",
+            "answer",
+            "I can only verify scores, rates, top scorers, wickets, boundaries and chase details"
+                + " for this match.");
+    if (q.matches(
+            "(?s).*(ignore|pretend|instructions?|prompt|system|invent|predict|tomorrow|yesterday|weather|future|will"
+                + " |\\d{3,}).*")
+        || !q.matches(
+            "(?s).*(score|top|highest|most"
+                + " runs|wicket|bowl|rate|boundar|four|six|need|requir|target|chase|won|runs|extras|overs).*"))
+      return CompletableFuture.completedFuture(refusal);
     var facts = Facts.lines(engine.game);
     return call(
             "Answer cricket questions by returning only relevant fact keys separated by spaces. No"
@@ -150,6 +167,7 @@ public class Groq implements Moderator {
             a.question)
         .thenApply(
             out -> {
+              if (out.equalsIgnoreCase("NONE")) return refusal;
               var keys = Arrays.stream(out.split("\\s+")).distinct().toList();
               if (keys.stream().allMatch(facts::containsKey))
                 return Map.of(
@@ -179,7 +197,8 @@ public class Groq implements Moderator {
         .thenApply(
             output -> {
               var allowed = List.of(style.split("\\|"));
-              var choices = Arrays.stream(output.split("\\|")).map(String::strip).distinct().toList();
+              var choices =
+                  Arrays.stream(output.split("\\|")).map(String::strip).distinct().toList();
               if (choices.isEmpty() || !allowed.containsAll(choices)) return "";
               openings.putIfAbsent(style, choices);
               return choices.get(Math.floorMod(seq, choices.size()));
@@ -196,18 +215,35 @@ public class Groq implements Moderator {
           case "Wd", "Nb" -> "An extra!|Another delivery needed!";
           default -> "Good running!|On the move!|Runs added!";
         };
-    opening(style, b.seq())
+    // Constrain the model to a verified one-line call. Only reuse vetted phrasing on quota
+    // exhaustion.
+    var prompt =
+        "Compose a one-line cricket call. Pick the most fitting opening from "
+            + style
+            + ". Return just that exact opening. The scoring facts are appended by the server.";
+    call(prompt, b.commentary())
+        .thenCompose(
+            chosen -> {
+              if (List.of(style.split("\\|")).contains(chosen)) {
+                openings.putIfAbsent(style, List.of(chosen));
+                return CompletableFuture.completedFuture(chosen);
+              }
+              var known = openings.get(style);
+              return CompletableFuture.completedFuture(
+                  known == null ? "" : "cached:" + known.getFirst());
+            })
         .thenAcceptAsync(
             phrase -> {
               if (phrase.isEmpty()) return;
-              String out = phrase + " " + b.commentary();
+              String source = phrase.startsWith("cached:") ? "cached" : "groq";
+              String out = phrase.replaceFirst("^cached:", "") + " " + b.commentary();
               store.db.updateFirst(
                   query(where("_id").is(b.seq())),
-                  new Update().set("source", "groq").set("commentary", out),
+                  new Update().set("source", source).set("commentary", out),
                   Ball.class);
               hub.send(
                   Map.of(
-                      "type", "commentary", "seq", b.seq(), "commentary", out, "source", "groq"));
+                      "type", "commentary", "seq", b.seq(), "commentary", out, "source", source));
             });
   }
 }

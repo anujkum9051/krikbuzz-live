@@ -78,7 +78,7 @@ function Board({ g, status }) {
                 className={"team " + (batting ? "batting" : "")}
                 key={t.team}
               >
-                <Crest away={i === 1} />
+                <Crest away={t.team === "Delhi Falcons"} />
                 <span className="name">
                   {t.team}
                   {batting && (
@@ -112,7 +112,16 @@ function Board({ g, status }) {
           })}
         </div>
         <div className="situation">
-          <span>{message}</span>
+          <span aria-live="polite">
+            {message}
+            {g.tossWinner && (
+              <small key={g.cycle} className="toss">
+                {g.innings === 1 && g.first.legal < 6 && "New match · "}
+                {g.tossWinner} won the toss and chose to {g.decision}
+                {g.previousResult && " · Previous match: " + g.previousResult}
+              </small>
+            )}
+          </span>
           <div className="rates">
             <span>
               CRR <b>{rate(f.runs, f.legal)}</b>
@@ -266,7 +275,7 @@ function Commentary({ balls }) {
           </p>
         )}
         {selected.map((b) => (
-          <article key={b.seq}>
+          <article key={b.seq} data-seq={b.seq}>
             <div className="label">
               {b.label}
               <small>IN {b.innings}</small>
@@ -279,6 +288,8 @@ function Commentary({ balls }) {
                   <>
                     <Sparkles /> Groq AI
                   </>
+                ) : b.source === "cached" ? (
+                  "Cached AI · fallback"
                 ) : (
                   "Score fallback"
                 )}

@@ -10,6 +10,9 @@ public class MatchApi {
   final Engine engine;
   final Store store;
 
+  @org.springframework.beans.factory.annotation.Autowired
+  com.fasterxml.jackson.databind.ObjectMapper mapper;
+
   public MatchApi(Engine e, Store s) {
     engine = e;
     store = s;
@@ -17,7 +20,7 @@ public class MatchApi {
 
   @GetMapping("/health")
   Object health() {
-    return Map.of("status", "ok", "seq", engine.game.seq);
+    return Map.of("status", "ok");
   }
 
   @GetMapping("/matches")
@@ -26,9 +29,27 @@ public class MatchApi {
   }
 
   @GetMapping("/matches/demo/balls")
-  Object balls(@RequestParam(defaultValue = "0") long since) {
-    long end = engine.game.seq;
-    return Map.of("balls", store.page(Math.max(0, since), end), "latest", end);
+  void balls(
+      @RequestParam(defaultValue = "0") long since,
+      jakarta.servlet.http.HttpServletResponse response)
+      throws java.io.IOException {
+    long end = engine.game.seq, cursor = Math.max(0, since);
+    response.setContentType("application/json");
+    try (var out = mapper.getFactory().createGenerator(response.getOutputStream())) {
+      out.writeStartObject();
+      out.writeArrayFieldStart("balls");
+      while (cursor < end) {
+        var page = store.page(cursor, end);
+        if (page.isEmpty()) throw new java.io.IOException("Replay gap");
+        for (var b : page) {
+          out.writeObject(b);
+          cursor = b.seq();
+        }
+      }
+      out.writeEndArray();
+      out.writeNumberField("latest", end);
+      out.writeEndObject();
+    }
   }
 
   record Command(String action) {}

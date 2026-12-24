@@ -26,7 +26,7 @@ public class Chat {
       @Indexed long timestamp,
       String moderation) {}
 
-  record Input(String message) {}
+  record Input(@com.fasterxml.jackson.annotation.JsonAlias("message") String text) {}
 
   final Store store;
   final Hub hub;
@@ -52,23 +52,37 @@ public class Chat {
 
   @PostMapping
   Message post(@RequestBody Input input, @AuthenticationPrincipal Jwt jwt) {
-    String body = input.message == null ? "" : input.message.strip();
+    String body = input.text == null ? "" : input.text.strip();
     if (body.isEmpty() || body.length() > 280)
       throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
     String verdict = mod.check(body);
     if (verdict.equals("block"))
       throw new ResponseStatusException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
-    synchronized (this) {
-      String uid = jwt.getSubject();
-      long now = System.currentTimeMillis();
-      if (store.db.count(
-              query(where("user").is(uid).and("timestamp").gt(now - 10000)), Message.class)
-          >= 5)
-        throw new ResponseStatusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS);
-      Message msg =
-          store.db.insert(new Message(null, uid, jwt.getClaimAsString("name"), body, now, verdict));
-      hub.send(Map.of("type", "chat", "message", msg));
-      return msg;
+    String uid = jwt.getSubject();
+    long now = System.currentTimeMillis();
+    // Atomically reserve a slot across JVMs. Keep only the last five timestamps.
+    var quota = store.db.getCollection("chat_windows");
+    var filter =
+        new org.bson.Document("_id", uid)
+            .append(
+                "$or",
+                List.of(
+                    new org.bson.Document("recent.4", new org.bson.Document("$exists", false)),
+                    new org.bson.Document("recent.4", new org.bson.Document("$lte", now - 10000))));
+    var recent =
+        new org.bson.Document("$each", List.of(now)).append("$sort", -1).append("$slice", 5);
+    try {
+      quota.updateOne(
+          filter,
+          new org.bson.Document("$push", new org.bson.Document("recent", recent)),
+          new com.mongodb.client.model.UpdateOptions().upsert(true));
+    } catch (com.mongodb.MongoWriteException ex) {
+      if (ex.getCode() != 11000) throw ex;
+      throw new ResponseStatusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS);
     }
+    Message msg =
+        store.db.insert(new Message(null, uid, jwt.getClaimAsString("name"), body, now, verdict));
+    hub.send(Map.of("type", "chat", "message", msg));
+    return msg;
   }
 }

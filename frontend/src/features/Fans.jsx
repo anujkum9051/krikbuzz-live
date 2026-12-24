@@ -77,7 +77,7 @@ function Predict({ g, connected, catchingUp, rows }) {
         </h2>
         <span className="points">
           <Trophy />
-          +10 pts
+          10 / 3 pts
         </span>
       </div>
       {!connected || catchingUp || !ready ? (
@@ -197,7 +197,9 @@ function Results({ history }) {
                     ? "Not played · 0 pts"
                     : p.points === 10
                       ? "Correct · +10 pts"
-                      : "Incorrect · 0 pts"}
+                      : p.points === 3
+                        ? "Adjacent · +3 pts"
+                        : "Incorrect · 0 pts"}
               </strong>
             </li>
           ),
@@ -385,7 +387,7 @@ function Chat({ chat, connected }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (msg.trim())
-            send({ message: msg }, () => {
+            send({ text: msg }, () => {
               write("");
               latest();
             });

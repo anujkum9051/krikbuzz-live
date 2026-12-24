@@ -17,7 +17,7 @@ import {
 import Auth from "./components/Auth";
 import WicketAlerts from "./features/WicketAlerts";
 import Dashboard from "./pages/Dashboard";
-import { api, match } from "./services/api";
+import { api, match, session, remember, restore } from "./services/api";
 import { useLive } from "./hooks/useLive";
 import Session from "./context/Session";
 import "./style.css";
@@ -162,13 +162,53 @@ function Admin({ game, catchingUp, status }) {
 }
 function App() {
   const live = useLive(),
-    [user, update] = useState(
-      JSON.parse(sessionStorage.session || "null")?.user,
-    ),
+    [user, update] = useState(session()?.user),
     [modal, open] = useState(false);
-  function save(s) {
-    sessionStorage.session = JSON.stringify(s);
-    update(s?.user);
+  const [authError, showError] = useState("");
+  useEffect(() => {
+    let retry,
+      active = true;
+    const sync = () => update(session()?.user);
+    const recover = () => {
+      clearTimeout(retry);
+      if (
+        !session() &&
+        (!localStorage["kb-login"] || localStorage["kb-login"] === "out")
+      )
+        return;
+      restore().catch(() => {
+        if (active) retry = setTimeout(recover, 10000);
+      });
+    };
+    const changed = (e) => {
+      if (e.key === "kb-login") {
+        remember(null);
+        if (e.newValue !== "out") recover();
+      }
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener("kb-session", sync);
+    window.addEventListener("online", recover);
+    recover();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+      window.removeEventListener("online", recover);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("kb-session", sync);
+    };
+  }, []);
+  async function save(s) {
+    if (!s)
+      try {
+        await api("/auth/logout", {});
+      } catch {
+        showError("Could not sign out. Reconnect and try again.");
+        return;
+      }
+    showError("");
+    remember(s);
+    localStorage.setItem("kb-login", s ? String(Date.now()) : "out");
     open(false);
   }
   const login = () => open(true);
@@ -177,6 +217,7 @@ function App() {
       <div id="live" />
       <Header user={user} login={login} save={save} status={live.status} />
       <div className="wrap">
+        {authError && <p role="alert">{authError}</p>}
         {user?.role === "ADMIN" && <Admin {...live} />}
         {live.status !== "Connected" && live.game && (
           <p className="notice" role="status">

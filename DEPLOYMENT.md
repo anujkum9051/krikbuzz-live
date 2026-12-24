@@ -1,5 +1,13 @@
 # Deployment runbook
 
+## Current deployment
+
+Production uses Render for backend and Vercel for frontend. Keep both existing project roots, environment values, database and main branch integration unchanged. URLs are https://krikbuzz-live-saka.onrender.com and https://krikbuzz-live-sable.vercel.app. Verify the deployed revision on both providers after pushing. The backend should serve exactly {"status":"ok"} at /api/health. The new client requests sync=1 at WebSocket join. Test with node tests/production.mjs and TEST_URL set to the backend for node tests/fanout.mjs. Never run admin stepping, test registrations or chat scripts on production.
+
+The refresh cookie requires HTTPS and a browser that accepts partitioned cookies. Allow the exact Vercel origin with credentials. Keep secrets off Vercel. Deployment invalidates legacy access tokens without session IDs. Users sign in once again. No database reset is required. On rollback retain the additive session, quota and prediction fields. Keep a single public backend until side events have shared transport. Render Free stops after idle periods. An always-on instance requires a hosting decision before judging.
+
+## Earlier hosting instructions
+
 No remote repository, paid resource, deployment or competition submission was created. Use a separate staging database for tests. The live test scripts intentionally change the match.
 
 ## Release sequence

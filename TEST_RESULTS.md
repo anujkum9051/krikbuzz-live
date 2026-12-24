@@ -1,4 +1,16 @@
-# Functional verification · December 23, 2026
+# Release regression record
+
+Baseline origin/main 2ebb952, public and read-only. Browser navigation through connection took 6697 ms including a 3638 ms page load, snapshot response by 4072 ms and history by 5292 ms. Socket opening started at 5524 ms. No cold boot was observed. Public load probe covered sequences 6681–6692 on 50 clients, 600 frames. First health 475 ms, match 283 ms, WS open mean 1141.5 ms, p95 1259 ms, max 1404 ms. Intervals averaged 2590.8 ms with max 3188. Observed delay averaged 187.7 ms with p95 282 and max 2366. Zero missing, duplicate, out-of-order or socket errors. Replay passed. The baseline failed both worst-case thresholds.
+
+Release candidate, isolated loopback MongoDB 8 and Java 21. Maven package passed 22 tests, zero skipped. Vite built 1585 modules. The isolated run opened 50 clients for 200 frames with p95 28 ms and max 29 ms. The automated cycle reached sequence 239 with two three-highlight recaps. The replay test verified every sequence across innings and match boundaries. Forced frame loss, duplicate and delay tests checked displayed scores and ordered commentary 241–255 over two connections. The first test version assumed a separate paint for each replayed score and counted an initial handshake delivery as live. It now verifies the actual dropped cursor and ordered DOM entries.
+
+Two Chrome contexts exchanged chat both ways. An independent mobile viewport and two tabs verified prediction locking, pending picks, next-window admission, points and leaderboard. Chrome restart, refresh and offline persistence passed. The isolated Java runner also checked session continuity across JVM restart, intentional 2-second expiry, refresh, logout and revocation. Two JVMs observed identical sequences 272–279 in the second trial. Genuine Groq commentary, exact run rate, SAFE and BLOCK, and a three-fact innings recap were verified using the isolated provider script. This did not access the production database.
+
+One later two-JVM test timed out during startup. Sampling the shared replay boundary revealed a one-delivery difference in starting heads. The test now measures both heads first and compares identical sequence ranges. Rerun passed sequences 7–14. After reserving recap capacity, a fresh run passed 22 Java tests, then local WebSockets (200 frames at 36 ms p95 and 37 ms max), a 248-ball replay, browser sequence 250–264, refresh revocation and two JVMs serving the same sequence 268–275. Continuous failover and host saturation remain unverified.
+
+Reproduce with README commands. tests/fanout.mjs compares client wall time with the server timestamp taken before Mongo insert. It includes network and clock error. The probe uses 12 complete deliveries after all sockets open. It checks reconnect separately. A pass measures that sample only. Check tests/production.mjs for public browser validation. No production writes, personal test accounts or billing changes are needed.
+
+## Historical verification · December 23, 2026
 
 These results supersede earlier runs below. All matches are simulated T20 matches. The real-time stream carries simulator events, not real-world fixtures.
 
