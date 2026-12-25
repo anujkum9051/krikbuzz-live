@@ -1,5 +1,9 @@
 # Krikbuzz Live · India AI Open Round 2
 
+**Submission review • 25 December 2026** — [Website](https://krikbuzz-live-sable.vercel.app) · [Backend health](https://krikbuzz-live-saka.onrender.com/api/health) · [20-minute walkthrough](WALKTHROUGH.md) · [Final evidence matrix](FINAL_REVIEW.md)
+
+This is a simulated T20 match. See FINAL_REVIEW.md for measured limits and separate local, provider and public tests. For Render builds exposing RENDER_GIT_COMMIT, compare the X-KB-Revision response header on /api/health to the submitted Git revision.
+
 A simulated T20 match with native WebSockets, over predictions, chat and grounded cricket answers. The public landing page opens straight into the live match. The two fictional clubs are Mumbai Tide and Delhi Falcons.
 
 ## Try it on this PC
@@ -65,7 +69,11 @@ GET /api/matches/demo/predictions requires Bearer auth and returns the fan's las
 
 Sessions use 15-minute access tokens and a 30-day opaque HttpOnly Secure partitioned cookie. POST /api/auth/refresh and /api/auth/logout require the cookie and X-KB-Session header with value 1. Logout revokes the session. Clients predating this change must sign in once. Browsers blocking partitioned cross-site cookies may need a same-site deployment. Only access tokens reside in sessionStorage. Never put secrets in frontend variables.
 
-Groq selects allowed delivery phrases and verified Java fact keys. Stored names, scores and results supply the text. Three-key innings recaps fall back to deterministic facts. Rate limiting and timeouts can yield local moderation and cached or factual commentary. User messages can be sent to Groq. Do not include secrets. The quota cannot guarantee fresh provider output for every delivery.
+Groq selects verified Java fact keys for questions and recaps. Stored names, scores and results supply the text. Three-key innings recaps fall back to deterministic facts. Rate limiting and timeouts can yield local moderation and cached or factual commentary. User messages can be sent to Groq. Do not include secrets. The quota cannot guarantee fresh provider output for every delivery.
+
+### Commentary and source attribution
+
+The backend queues up to three real outcomes, flushing at six seconds or innings end. It sends sequence numbers and outcome descriptions to Groq. The prompt uses aliases Ravi and Dev for the batter and bowler. The server validates role order, wording and outcome before expanding player names. Only accepted model sentences carry `groq-line`. A delivery starts with the existing deterministic line and retains it during outages, exhausted quotas or invalid output. The label `groq` on older balls means a model-selected opening. Existing records are unchanged. Run tests/provider.mjs with a local MongoDB and a privately supplied key to check provider availability. Do not use the provider test against the live database.
 
 ## Deployment and repeatable checks
 
@@ -84,11 +92,14 @@ npm --prefix frontend run preview -- --port 5196 --strictPort
 node tests/isolated.mjs
 # Public read-only benchmark, run once with owner authorization
 $env:TEST_URL='https://krikbuzz-live-saka.onrender.com'
+$env:SOAK_SECONDS='605'
 node tests/fanout.mjs
 node tests/production.mjs
+# Optional disposable Chrome profile install test
+node tests/install.mjs
 ```
 
-The isolated suite passed 23 Java tests. The provider test verified a real Groq commentary line, a grounded run-rate response, moderation and a three-highlight recap. The initial production baseline received 600/600 frames, p95 282 ms and maximum 2366 ms. See [test evidence](TEST_RESULTS.md) for version-specific measurements. Two JVMs can share the Mongo clock and tail the durable log. Side events are local to each process. Redis, horizontal fan-out and guaranteed uptime remain outside the measured deployment.
+The latest Maven run passed all 26 tests with a local MongoDB. See FINAL_REVIEW.md for the current evidence and previous public timing failures. The earlier provider test verified a Groq-selected opening, a grounded run-rate response, moderation and a three-highlight recap. The initial production baseline received 600/600 frames, p95 282 ms and maximum 2366 ms. See [test evidence](TEST_RESULTS.md) for version-specific measurements. Two JVMs can share the Mongo clock and tail the durable log. Side events are local to each process. Redis, horizontal fan-out and guaranteed uptime remain outside the measured deployment.
 
 ## Assumptions awaiting official confirmation
 

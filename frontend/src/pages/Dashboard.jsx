@@ -283,13 +283,13 @@ function Commentary({ balls }) {
             <Delivery code={b.outcome} />
             <div className="call">
               <p>{b.commentary}</p>
-              <small className={b.source === "groq" ? "accent" : ""}>
-                {b.source === "groq" ? (
+              <small className={b.source === "groq-line" ? "accent" : ""}>
+                {b.source === "groq-line" ? (
                   <>
                     <Sparkles /> Groq AI
                   </>
-                ) : b.source === "cached" ? (
-                  "Cached AI · fallback"
+                ) : b.source === "groq" ? ("AI-selected opening") : b.source === "cached" ? (
+                  "Cached opening · fallback"
                 ) : (
                   "Score fallback"
                 )}

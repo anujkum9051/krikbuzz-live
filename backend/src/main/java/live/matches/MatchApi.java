@@ -22,6 +22,9 @@ public class MatchApi {
   Object health(jakarta.servlet.http.HttpServletResponse response) {
     response.setHeader("X-KB-Time", Long.toString(System.currentTimeMillis()));
     response.setHeader("Cache-Control", "no-store");
+    String revision = System.getenv("RENDER_GIT_COMMIT");
+    if (revision != null && revision.matches("[0-9a-f]{40}"))
+      response.setHeader("X-KB-Revision", revision);
     return Map.of("status", "ok");
   }
 

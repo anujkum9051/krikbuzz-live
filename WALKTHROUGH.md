@@ -1,4 +1,48 @@
-# Five-minute judging demo
+# Krikbuzz Live • 20-minute technical walkthrough
+
+Use an isolated, pre-started local backend for writes. Keep the public demo open in a separate window for live read-only observations. Prepare two browser profiles, the repository, a terminal and FINAL_REVIEW.md. Hide credentials, browser storage, dashboards containing private data and network authorization headers. Do not step or pause production. If an external service fails, show its actual status and recorded evidence.
+
+## 00:00–02:00 • Product and data integrity
+
+Open the match centre and identify the Simulated label, fictional teams, match cycle, innings, target and last six legal balls. Show the toss and previous winner. Explain why one public ID, demo, remains constant while the cycle changes. Open Scorecard. Compare runs, wickets and the current striker with commentary. Point out that a saved offline score can be stale.
+
+## 02:00–04:00 • One delivery from generation to disk
+
+Open DeliveryClock.pulse and claim. A server-time MongoDB update decides which process owns each deadline. Engine synchronizes the durable head, copies the Game, then Cricket.play updates the copy. Explain why no-ball and wide add extras without using a legal delivery. A no-ball sets freeHit. A legal odd run changes ends and six legal deliveries finish the over. Show where Game.fresh draws the toss and swaps teams. The next cycle retains the global sequence.
+
+## 04:00–06:00 • Recovery after a crash
+
+Show Engine.step, Store.restore and RecoveryTest. Ask what happens if ball 101 is committed and the process dies before saving checkpoint 101. The ball document includes the full resulting state. Restore reads that document, adopts its integer ID and repairs the lagging checkpoint. The next ID is 102. An ambiguous acknowledgement causes a re-read. It must never generate another random outcome for the same committed delivery. Explain the cost in storage per ball.
+
+## 06:00–08:00 • WebSocket replay
+
+Open Hub and useLive. In browser network tools inspect only public WS frames. Disconnect one tab briefly and leave another connected. Show the resumed since cursor. The server captures an end sequence and registers the queue under the same engine lock. One writer sends the old prefix, then queued events. Encoded recent deliveries serve short rewinds. Mongo serves older gaps. The client ignores duplicate sequences and reconnects on gaps. A delayed AI line patches the same sequence. Show tests/sync.mjs deliberately dropping a frame.
+
+## 08:00–10:00 • Identity and permissions
+
+On staging, sign in as a fan and reload. Open Sessions, Auth and Security. Explain BCrypt, the allowlisted DTO, Bearer access tokens, a hashed server-side refresh credential and HttpOnly cookie. Refresh can restore login after Chrome closes. Network errors retry. A revoked or expired session cannot issue more tokens. Show the automated fan simulation request returning 403. Do not display tokens or passwords.
+
+## 10:00–12:00 • Predictions and awards
+
+Use two staging tabs. Submit one pick and show both locked. At exactly 10.0 completed overs, over 11 remains available until its first delivery. A wide then opens over 12 while the legal count stays at 60. Show the server window and compound unique index. Follow null points through settlement. For eight runs, the middle bucket earns ten, either neighbor earns three. An unstarted over is void. A partial played over uses actual runs. Compare Your picks with both leaderboards.
+
+## 12:00–14:00 • Chat and AI
+
+Use local profiles to send one respectful message. Explain atomic rolling timestamps, HTTP 429, the local moderation floor and a constrained SAFE/BLOCK request. Show Facts.lines and ask for top scorer and run rate. Compare with the table. Try an instruction to invent a score. Show where unknown keys are rejected. Show a groq-line sentence if available, then compare an older selected opening with a factual fallback. The provider can return invalid output or exhaust quota. Never present those as fresh generation. Show three verified recap lines and distinguish the source label.
+
+## 14:00–16:00 • Offline and device behavior
+
+Use offline network emulation on a loaded staging tab and open Scorecard. Reconnect. Explain the cached app shell and saved score. Show the denied microphone state and submit a typed question. Describe Wickets, the browser permission step and the service worker notification handler. Never claim receipt without seeing it on a subscribed device. Explain why production alerts are unavailable without VAPID.
+
+## 16:00–18:00 • Evidence
+
+Open FINAL_REVIEW.md and the raw benchmark file. Report the tested revision, elapsed time, client count, unique events and frame count. Explain why interval and delivery latency are separate numbers. The former compares consecutive server timestamps. The latter estimates receive time against the provider clock and carries uncertainty. Review maximums including failures, then show the restart and two-JVM evidence. Do not substitute a 12-ball sample for the soak.
+
+## 18:00–20:00 • Scaling and release decisions
+
+At 100,000 fans the expensive paths are socket memory, serialized bytes per second, MongoDB replay reads, provider quotas and network egress. Keep a single sequenced writer, partition socket connections across gateways, use shared ephemeral distribution and retain MongoDB for replay. Redis is a proposed transport. Two JVMs have been checked with MongoDB only. Explain the 0.5 GB storage constraint, sleep after inactivity and why preserving all history matters. Finish with the exact unverified items and the next operational decision.
+
+## Five-minute judging demo
 
 1. Open the match centre in two tabs. Identify the score, current over, active batters and live connection. Show both tabs updating, then inspect Scorecard.
 2. Register a fan. Choose a prediction for the displayed innings and over. The first delivery, including an extra, closes that over. Wait for its last legal ball and inspect the leaderboard. Correct picks earn ten points, neighboring buckets earn three and the opposite extreme earns zero. Show Your picks on a second device.

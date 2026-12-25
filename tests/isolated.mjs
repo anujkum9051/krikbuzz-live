@@ -78,6 +78,7 @@ try {
   for (const file of process.argv.length > 2
     ? process.argv.slice(2)
     : [
+        "tests/public.mjs",
         "tests/predictions.mjs",
         "tests/live.mjs",
         "tests/cycle.mjs",

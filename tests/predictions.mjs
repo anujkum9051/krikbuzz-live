@@ -142,6 +142,12 @@ try {
         )
         .waitFor();
       assert.equal(await view.getByText("Pending", { exact: true }).count(), 1);
+      await view
+        .locator("#leaders li")
+        .filter({ hasText: "Test fan" })
+        .filter({ hasText: "You" })
+        .getByText(expected + " pts", { exact: true })
+        .waitFor({ timeout: 6000 });
       assert(
         await view.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

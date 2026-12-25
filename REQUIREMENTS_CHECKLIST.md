@@ -1,3 +1,7 @@
+## Release review • 25 December 2026
+
+Use [FINAL_REVIEW.md](FINAL_REVIEW.md) for the current matrix, evidence, limitations and hosting decisions. The records below describe earlier revisions. The backend package passed 26 tests with MongoDB. Vite built successfully and the isolated browser, recovery and two-process suite passed. Production Chrome installed, entered standalone mode and relaunched offline. Current source verifies complete Groq sentences, preserves explicit fallback labels and includes a reproducible installation test. Next, check the deployed revision and run the public probes in README. Physical microphone and push testing, provider capacity and continuous hosting remain open.
+
 # Release evidence matrix
 
 IDs follow the supplied brief. No official marking attachment was present. Verification uses the local test server unless explicitly identified as public.

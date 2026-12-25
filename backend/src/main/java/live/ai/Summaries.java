@@ -39,11 +39,13 @@ public class Summaries {
     facts.keySet().removeIf(k -> !k.startsWith(prefix));
     ai.call(
             "Build an innings recap by ranking exactly three different highlight keys, separated by"
-                + " spaces. Only keys.",
+                + " spaces. Select from "
+                + facts.keySet()
+                + ". Copy the keys exactly, including capitalization. No prose or punctuation.",
             facts.toString())
         .thenAcceptAsync(
             out -> {
-              var keys = Arrays.stream(out.split("\\s+")).distinct().toList();
+              var keys = Arrays.stream(out.strip().split("[\\s,|]+")).distinct().toList();
               boolean ok = keys.size() == 3 && keys.stream().allMatch(facts::containsKey);
               if (!ok) keys = List.of(prefix + "Score", prefix + "Top", prefix + "Boundary");
               Summary summary =

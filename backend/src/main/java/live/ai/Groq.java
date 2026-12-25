@@ -60,7 +60,11 @@ public class Groq implements Moderator {
       return CompletableFuture.supplyAsync(
               () -> {
                 try {
-                  if (!budget.takeFor(System.currentTimeMillis(), system)) return "";
+                  if (!budget.takeFor(System.currentTimeMillis(), system)) {
+                    if (Boolean.getBoolean("krikbuzz.qa") && system.startsWith("Build"))
+                      System.out.println("Provider recap limited");
+                    return "";
+                  }
                   Map<String, Object> payload =
                       new HashMap<>(
                           Map.of(
@@ -88,7 +92,9 @@ public class Groq implements Moderator {
                   var req =
                       HttpRequest.newBuilder(
                               URI.create("https://api.groq.com/openai/v1/chat/completions"))
-                          .timeout(Duration.ofMillis(2800))
+                          .timeout(
+                              Duration.ofMillis(
+                                  system.startsWith("Build an innings") ? 7000 : 2800))
                           .header("Authorization", "Bearer " + key)
                           .header("Content-Type", "application/json")
                           .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -99,6 +105,9 @@ public class Groq implements Moderator {
                     Thread.sleep(150);
                     res = http.send(req, HttpResponse.BodyHandlers.ofString());
                   }
+                  if (Boolean.getBoolean("krikbuzz.qa"))
+                    System.out.println(
+                        "Provider HTTP " + res.statusCode() + " " + system.split(" ")[0]);
                   if (res.statusCode() == 429)
                     budget.throttle(
                         System.currentTimeMillis(),
@@ -110,11 +119,14 @@ public class Groq implements Moderator {
                     cache.put(ck, out);
                   return out;
                 } catch (Exception e) {
+                  if (Boolean.getBoolean("krikbuzz.qa"))
+                    System.out.println("Provider failure " + e.getClass().getSimpleName());
                   return "";
                 }
               },
               pool)
-          .completeOnTimeout("", 3200, TimeUnit.MILLISECONDS);
+          .completeOnTimeout(
+              "", system.startsWith("Build an innings") ? 7500 : 3200, TimeUnit.MILLISECONDS);
     } catch (RejectedExecutionException e) {
       return CompletableFuture.completedFuture("");
     }
@@ -183,65 +195,134 @@ public class Groq implements Moderator {
             });
   }
 
-  // Only the approved openings are reusable. Never cache player names or scores here.
-  private final Map<String, List<String>> openings = new ConcurrentHashMap<>();
+  // Never replay text from a different delivery. The original score call stays
+  // in place when the provider is unavailable or a sentence cannot be verified.
+  private final ScheduledExecutorService flushTimer =
+      Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
+  private final List<Ball> pending = new ArrayList<>(3);
+  private ScheduledFuture<?> deadline;
 
-  CompletableFuture<String> opening(String style, long seq) {
-    var known = openings.get(style);
-    if (known != null)
-      return CompletableFuture.completedFuture(known.get(Math.floorMod(seq, known.size())));
-    return call(
-            "Compose a cricket commentary rotation. Order these openings for variety. Return only"
-                + " the exact phrases separated by | with no quotes, numbering or explanation.",
-            style)
-        .thenApply(
-            output -> {
-              var allowed = List.of(style.split("\\|"));
-              var choices =
-                  Arrays.stream(output.split("\\|")).map(String::strip).distinct().toList();
-              if (choices.isEmpty() || !allowed.containsAll(choices)) return "";
-              openings.putIfAbsent(style, choices);
-              return choices.get(Math.floorMod(seq, choices.size()));
-            });
+  @jakarta.annotation.PreDestroy
+  void shutdown() {
+    flushTimer.shutdownNow();
+    pool.shutdownNow();
   }
 
   @EventListener
-  public void describe(Ball b) {
-    String style =
-        switch (b.outcome()) {
-          case "4", "6" -> "Great hitting!|What a strike!|Boundary!";
-          case "W" -> "Breakthrough!|Gone!|A big wicket!";
-          case "0" -> "No way through!|Tidy bowling!|No run!";
-          case "Wd", "Nb" -> "An extra!|Another delivery needed!";
-          default -> "Good running!|On the move!|Runs added!";
-        };
-    // Constrain the model to a verified one-line call. Only reuse vetted phrasing on quota
-    // exhaustion.
-    var prompt =
-        "Compose a one-line cricket call. Pick the most fitting opening from "
-            + style
-            + ". Return just that exact opening. The scoring facts are appended by the server.";
-    call(prompt, b.commentary())
-        .thenCompose(
-            chosen -> {
-              if (List.of(style.split("\\|")).contains(chosen)) {
-                openings.putIfAbsent(style, List.of(chosen));
-                return CompletableFuture.completedFuture(chosen);
-              }
-              var known = openings.get(style);
-              return CompletableFuture.completedFuture(
-                  known == null ? "" : "cached:" + known.getFirst());
-            })
+  public synchronized void describe(Ball b) {
+    if (key.isBlank()) return;
+    if (pending.isEmpty()) {
+      long first = b.seq();
+      deadline = flushTimer.schedule(() -> expire(first), 6, TimeUnit.SECONDS);
+    }
+    pending.add(b);
+    if (pending.size() == 3 || b.state().current().done) flush();
+  }
+
+  private synchronized void expire(long first) {
+    if (!pending.isEmpty() && pending.getFirst().seq() == first) flush();
+  }
+
+  private void flush() {
+    deadline.cancel(false);
+    var batch = List.copyOf(pending);
+    pending.clear();
+    var data = new StringBuilder();
+    for (var b : batch) data.append(b.seq()).append(" ").append(event(b.outcome())).append("\n");
+    call(
+            "Compose cricket commentary. Each input is an integer and a result. For each, write"
+                + " only the integer, space, then ONE short active sentence containing both names"
+                + " Ravi (batter) and Dev (bowler). Use present tense and words for runs. No"
+                + " introduction or details such as field placement. Describe scoring as Ravi"
+                + " scoring runs off Dev, extras or dot balls as Dev bowling to Ravi, and wickets"
+                + " as Dev dismissing Ravi. Examples of format:\n"
+                + "14 Ravi collects three runs off Dev.\n"
+                + "15 Dev bowls a dot ball to Ravi.\n"
+                + "16 Ravi hits a four off Dev.\n"
+                + "17 Dev bowls a no-ball to Ravi.\n"
+                + "Return only the requested IDs, one sentence per line.",
+            data.toString())
         .thenAcceptAsync(
-            phrase -> {
-              if (phrase.isEmpty()) return;
-              String source = phrase.startsWith("cached:") ? "cached" : "groq";
-              String out = phrase.replaceFirst("^cached:", "") + " " + b.commentary();
-              store.db.updateFirst(
-                  query(where("_id").is(b.seq())),
-                  new Update().set("source", source).set("commentary", out),
-                  Ball.class);
-              hub.commentary(b.seq(), out, source);
+            out -> {
+              var lines = new HashMap<Long, String>();
+              for (String line : out.lines().toList()) {
+                String[] fields = line.strip().split("\\s+", 2);
+                if (fields.length != 2) continue;
+                try {
+                  lines.merge(Long.parseLong(fields[0]), fields[1], (a, b) -> "");
+                } catch (NumberFormatException ignored) {
+                }
+              }
+              for (var b : batch) {
+                String text = validated(b, lines.get(b.seq()));
+                if (text == null) continue;
+                String source = "groq-line";
+                var saved =
+                    store.db.updateFirst(
+                        query(where("_id").is(b.seq()).and("source").is("fallback")),
+                        new Update().set("source", source).set("commentary", text),
+                        Ball.class);
+                if (saved.getModifiedCount() == 1) hub.commentary(b.seq(), text, source);
+              }
             });
+  }
+
+  static String event(String outcome) {
+    return switch (outcome) {
+      case "W" -> "wicket";
+      case "Wd" -> "wide";
+      case "Nb" -> "no-ball";
+      case "0" -> "dot ball";
+      case "1" -> "one run";
+      case "2" -> "two runs";
+      case "3" -> "three runs";
+      case "4" -> "four runs";
+      case "6" -> "six runs";
+      default -> throw new IllegalArgumentException();
+    };
+  }
+
+  // Validate the whole provider sentence, including who did what. Only player
+  // aliases are expanded locally. No local text is credited to the provider.
+  static String validated(Ball b, String text) {
+    if (text == null || text.length() > 100) return null;
+    // Some models echo the input label before the sentence. Only discard
+    // an exact match for this delivery, then check the full remaining line.
+    text = text.replaceAll("\\bRavi\\b", "BAT").replaceAll("\\bDev\\b", "BOWL");
+    String label = event(b.outcome()) + " ";
+    if (text.startsWith(label)) text = text.substring(label.length());
+    String result =
+        switch (b.outcome()) {
+          case "W" ->
+              "BOWL (dismisses BAT|gets BAT out|takes (?:the )?wicket of BAT|claims (?:the )?wicket"
+                  + " of BAT)|BAT (?:is dismissed by|falls to|is out to) BOWL";
+          case "0" ->
+              "BOWL (?:bowls|delivers) a dot(?: ball)? to BAT|BAT (?:scores no runs|faces a dot"
+                  + " ball|takes no run) (?:from|off|against) BOWL";
+          case "Wd", "Nb" ->
+              "BOWL (?:bowls|delivers|sends down|concedes) a "
+                  + (b.outcome().equals("Wd") ? "wide(?: ball)?" : "no[- ]ball")
+                  + " (?:to|against) BAT";
+          default -> {
+            String runs =
+                switch (b.outcome()) {
+                  case "1" -> "(?:one run|a single|one)";
+                  case "2" -> "(?:two runs|two|a double)";
+                  case "3" -> "(?:three runs|three|a triple)";
+                  case "4" -> "(?:four runs|a four|four|a boundary)";
+                  case "6" -> "(?:six runs|a six|six)";
+                  default -> throw new IllegalArgumentException();
+                };
+            yield "BAT (?:scores|collects|takes|gets|adds|picks up|hits|makes) "
+                + runs
+                + " (?:off|against|from) BOWL|BAT hits BOWL for "
+                + runs
+                + "|BOWL concedes "
+                + runs
+                + " to BAT";
+          }
+        };
+    if (!text.matches("(?:" + result + ")[.!]?")) return null;
+    return text.replace("BAT", b.batter()).replace("BOWL", b.bowler());
   }
 }

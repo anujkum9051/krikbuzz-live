@@ -88,8 +88,36 @@ try {
   const group = sockets.slice();
   await until(() => group.every((c) => c.ws.readyState === 1));
   const baseline = (await api("matches")).matches[0].seq;
-  const end = baseline + 12;
-  await until(() => group.some((c) => c.rows.at(-1)?.seq >= end), 60000);
+  const duration = Number(process.env.SOAK_SECONDS || 0);
+  const start = performance.now();
+  const samples = [];
+  const measure = async () => {
+    lower = -Infinity;
+    upper = Infinity;
+    await calibrate();
+    samples.push({
+      time: nowMs(),
+      offset: (lower + upper) / 2,
+      error: (upper - lower) / 2,
+    });
+  };
+  await measure();
+  while (performance.now() - start < duration * 1000) {
+    await sleep(Math.min(60000, duration * 1000 - (performance.now() - start)));
+    console.log(
+      "elapsed",
+      Math.round((performance.now() - start) / 1000),
+      "open",
+      group.filter((c) => c.ws.readyState === 1).length,
+      "head",
+      group[0].rows.at(-1)?.seq,
+    );
+    if (performance.now() - start < duration * 1000) await measure();
+  }
+  const elapsedMs = Math.round(performance.now() - start);
+  const end = duration ? (await api("matches")).matches[0].seq : baseline + 12;
+  if (!duration)
+    await until(() => group.some((c) => c.rows.at(-1)?.seq >= end), 60000);
   await sleep(1800);
   const rows = group.map((c) =>
     c.rows.filter((b) => b.seq > baseline && b.seq <= end),
@@ -109,11 +137,35 @@ try {
     duplicates += list.length - ids.size;
     unordered += list.filter((b, i) => i && b.seq < list[i - 1].seq).length;
   }
-  await calibrate();
-  const offset = (lower + upper) / 2;
-  const uncertainty = (upper - lower) / 2;
-  const delay = stats(rows.flat().map((b) => b.delay + offset));
+  await measure();
+  const offset = samples.at(-1).offset;
+  const uncertainty = Math.max(...samples.map((x) => x.error));
+  const delays = rows.flat().map((b) => {
+    const time = b.t + b.delay;
+    const nearest = samples.reduce((a, c) =>
+      Math.abs(a.time - time) < Math.abs(c.time - time) ? a : c,
+    );
+    return b.delay + nearest.offset;
+  });
+  const delay = stats(delays);
+  assert(truth.every((b, i) => b.seq === baseline + i + 1));
+  const sources = {};
+  for (const b of truth) sources[b.source] = (sources[b.source] || 0) + 1;
   const output = {
+    elapsedMs,
+    samples,
+    sources,
+    transitions: truth
+      .filter(
+        (b, i) =>
+          i &&
+          (b.innings !== truth[i - 1].innings ||
+            b.cycle !== truth[i - 1].cycle),
+      )
+      .map((b) => [b.seq, b.cycle, b.innings]),
+    aboveThreeSeconds: intervals.filter((t) => t > 3000),
+    aboveOneSecond: delays.filter((t) => t > 1000).length,
+    upperAboveOneSecond: delays.filter((t) => t + uncertainty > 1000).length,
     connected: group.filter((c) => c.ws.readyState === 1).length,
     handshakeMs: stats(group.map((c) => c.open - c.start)),
     baseline,
@@ -138,7 +190,8 @@ try {
   );
   console.log("Replay and live handoff passed");
   assert.equal(output.connected, 50);
-  assert.equal(truth.length, 12);
+  assert.equal(truth.length, end - baseline);
+  assert(truth.length >= 12);
   assert.equal(missing + duplicates + unordered + errors, 0);
   assert(delay.min + uncertainty >= 0 && delay.max + uncertainty <= 1000);
   assert(Math.max(...intervals) <= 3000);

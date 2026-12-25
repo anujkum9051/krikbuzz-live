@@ -35,6 +35,31 @@ try {
   );
   await p.reload();
   await logged();
+  // Assert an actual permission rejection, not a successful fake transcript.
+  await c.grantPermissions([], { origin: url });
+  assert.equal(
+    await p.evaluate(
+      async () =>
+        (await navigator.permissions.query({ name: "microphone" })).state,
+    ),
+    "denied",
+  );
+  const mic = p.getByRole("button", { name: "Dictate question" });
+  if (await mic.count()) {
+    await mic.click();
+    await p
+      .getByText("Voice unavailable. Type your question instead.")
+      .waitFor({ timeout: 12000 });
+    console.log("Microphone denial handled");
+  }
+  await p.getByLabel("Question", { exact: true }).fill("How many wickets?");
+  await p.getByRole("button", { name: "Ask", exact: true }).click();
+  await p
+    .locator("#ask .response")
+    .filter({ hasText: "wickets lost" })
+    .waitFor({ timeout: 12000 });
+  console.log("Typed fallback answered");
+
   await c.setOffline(true);
   await p.waitForTimeout(1200);
   await logged();
