@@ -48,12 +48,34 @@ public class Wickets {
           Thread.ofVirtual().factory(),
           new ThreadPoolExecutor.DiscardOldestPolicy());
 
+  public Wickets(Store store, String json, String contact) throws Exception {
+    this(store, json, contact, false, "");
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
   public Wickets(
-      Store store, @Value("${VAPID_JWK:}") String json, @Value("${VAPID_CONTACT:}") String contact)
+      Store store,
+      @Value("${VAPID_JWK:}") String json,
+      @Value("${VAPID_CONTACT:}") String contact,
+      @Value("${KB_MANAGED_PUSH:false}") boolean managed,
+      @Value("${VAPID_WRAP_SECRET:${JWT_SECRET}}") String protection)
       throws Exception {
     this.store = store;
-    this.contact = contact;
-    key = json.isBlank() || !contact.startsWith("mailto:") ? null : ECKey.parse(json);
+    this.contact = contact.isBlank() && managed ? "https://github.com/anujkum9051" : contact;
+    ECKey resolved = null;
+    if (this.contact.startsWith("mailto:") || this.contact.startsWith("https://")) {
+      if (!json.isBlank()) resolved = ECKey.parse(json);
+      else if (managed)
+        try {
+          resolved = PushIdentity.load(store.db, protection);
+        } catch (Exception unavailable) {
+          org.slf4j.LoggerFactory.getLogger(Wickets.class)
+              .warn(
+                  "Push identity unavailable. Keep the original wrapping secret or restore explicit"
+                      + " VAPID configuration.");
+        }
+    }
+    key = resolved;
     publicKey = key == null ? "" : encode(key);
   }
 
