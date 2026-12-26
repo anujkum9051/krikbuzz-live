@@ -19,7 +19,8 @@ public class DeliveryClock {
   private final String owner = UUID.randomUUID().toString();
   private long wake;
   private long renewUntil;
-  private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(DeliveryClock.class);
+  private static final org.slf4j.Logger log =
+      org.slf4j.LoggerFactory.getLogger(DeliveryClock.class);
 
   public DeliveryClock(Engine engine, Store store, @Value("${TICK_MS:2750}") long interval) {
     this.engine = engine;
@@ -36,13 +37,13 @@ public class DeliveryClock {
     if (wake != 0 && start - wake < 0) return;
     wake = start + TimeUnit.MILLISECONDS.toNanos(Math.min(350, interval));
     synchronized (engine) {
-      long locked=System.nanoTime();
+      long locked = System.nanoTime();
       boolean won = claim();
-      long claimed=System.nanoTime();
+      long claimed = System.nanoTime();
       if (won) {
         wake = start + TimeUnit.MILLISECONDS.toNanos(interval);
-        renewUntil=wake+TimeUnit.MILLISECONDS.toNanos(Math.min(350,interval/4));
-      } else if (renewUntil!=0 && start-renewUntil<0) {
+        renewUntil = wake + TimeUnit.MILLISECONDS.toNanos(Math.min(350, interval / 4));
+      } else if (renewUntil != 0 && start - renewUntil < 0) {
         // The database calculated the deadline after our previous network hop.
         // Keep trying during our grace period instead of falling back to standby
         // polling after one miss. No need to reread two scores before retrying.
@@ -50,11 +51,18 @@ public class DeliveryClock {
         return;
       }
       engine.synchronizeHead();
-      long synced=System.nanoTime();
+      long synced = System.nanoTime();
       if (won) engine.tick();
-      long done=System.nanoTime();
-      if(done-start>200_000_000L)log.warn("Slow pulse seq={} leader={} lockMs={} claimMs={} restoreMs={} tickMs={}",
-          engine.game.seq,won,(locked-start)/1000000,(claimed-locked)/1000000,(synced-claimed)/1000000,(done-synced)/1000000);
+      long done = System.nanoTime();
+      if (done - start > 200_000_000L)
+        log.warn(
+            "Slow pulse seq={} leader={} lockMs={} claimMs={} restoreMs={} tickMs={}",
+            engine.game.seq,
+            won,
+            (locked - start) / 1000000,
+            (claimed - locked) / 1000000,
+            (synced - claimed) / 1000000,
+            (done - synced) / 1000000);
     }
   }
 

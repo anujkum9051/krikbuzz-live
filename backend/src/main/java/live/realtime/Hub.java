@@ -34,6 +34,46 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
     json = j;
   }
 
+  private RedisFeed feed;
+
+  @Value("${KB_REDIS_URL:}")
+  String redisUrl;
+
+  @Value("${KB_REDIS_CHANNEL:krikbuzz.demo.v1}")
+  String channel;
+
+  @jakarta.annotation.PostConstruct
+  void connect() {
+    if (!redisUrl.isBlank()) feed = new RedisFeed(redisUrl, channel, this::receive);
+  }
+
+  @jakarta.annotation.PreDestroy
+  void stop() {
+    if (feed != null) feed.close();
+  }
+
+  void receive(String msg) {
+    try {
+      var node = json.readTree(msg);
+      switch (node.path("type").asText()) {
+        case "head" -> {
+          if (node.path("seq").asLong() > engine.game.seq) engine.synchronizeHead();
+        }
+        case "commentary" -> {
+          long seq = node.path("seq").asLong();
+          if (seq > engine.game.seq) engine.synchronizeHead();
+          patch(seq, node.path("commentary").asText(), node.path("source").asText());
+          local(msg);
+        }
+        case "chat", "summary", "leaderboard", "predictionChanged" -> local(msg);
+        default -> {} // Never forward a raw ball or control command.
+      }
+    } catch (Exception ignored) {
+      org.slf4j.LoggerFactory.getLogger(Hub.class)
+          .warn("Relay event unavailable, retaining local feed");
+    }
+  }
+
   public void registerWebSocketHandlers(WebSocketHandlerRegistry r) {
     r.addHandler(this, "/ws").setAllowedOrigins(origin);
   }
@@ -115,6 +155,7 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
   @EventListener
   public void ball(Ball b) {
     send(b);
+    if (feed != null) feed.offer("{\"type\":\"head\",\"seq\":" + b.seq() + "}");
   }
 
   // Backfill connected sockets without triggering duplicate push alerts or AI jobs.
@@ -132,6 +173,11 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
   }
 
   public void commentary(long seq, String text, String source) {
+    patch(seq, text, source);
+    send(Map.of("type", "commentary", "seq", seq, "commentary", text, "source", source));
+  }
+
+  private void patch(long seq, String text, String source) {
     recent.computeIfPresent(
         seq,
         (id, old) -> {
@@ -142,7 +188,6 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
             return null;
           }
         });
-    send(Map.of("type", "commentary", "seq", seq, "commentary", text, "source", source));
   }
 
   public void send(Object event) {
@@ -152,12 +197,18 @@ public class Hub extends TextWebSocketHandler implements WebSocketConfigurer {
         recent.put(b.seq(), msg);
         while (recent.size() > 128) recent.pollFirstEntry();
       }
-      clients.forEach(
-          (s, q) -> {
-            if (!q.offer(msg)) Thread.startVirtualThread(() -> close(s));
-          });
+      local(msg);
+      if (feed != null && event instanceof Map<?, ?> map && !"control".equals(map.get("type")))
+        feed.offer(msg);
     } catch (Exception ex) {
       throw new IllegalStateException(ex);
     }
+  }
+
+  private void local(String msg) {
+    clients.forEach(
+        (s, q) -> {
+          if (!q.offer(msg)) Thread.startVirtualThread(() -> close(s));
+        });
   }
 }
