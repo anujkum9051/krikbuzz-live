@@ -14,22 +14,59 @@ import org.springframework.stereotype.Component;
 public class Store {
   public final MongoTemplate db;
 
+  private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+  private final boolean compact;
+
   public Store(MongoTemplate db) {
+    this(db, null, false);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public Store(
+      MongoTemplate db,
+      com.fasterxml.jackson.databind.ObjectMapper mapper,
+      @org.springframework.beans.factory.annotation.Value("${KB_COMPACT_WRITES:false}")
+          boolean compact) {
     this.db = db;
+    this.mapper = mapper;
+    this.compact = compact;
+  }
+
+  public void append(Ball b) {
+    if (compact) {
+      // Check the actual wire contract before choosing the smaller representation.
+      // Legacy toss-less matches and future schema changes must remain lossless.
+      var row = PackedBall.encode(b);
+      if (mapper.valueToTree(b).equals(mapper.valueToTree(PackedBall.decode(row)))) {
+        db.insert(row, "balls");
+        return;
+      }
+    }
+    db.insert(b);
+  }
+
+  private Ball read(org.bson.Document d) {
+    if (d == null) return null;
+    return d.containsKey("v1") ? PackedBall.decode(d) : db.getConverter().read(Ball.class, d);
+  }
+
+  public Ball findBall(org.springframework.data.mongodb.core.query.Query q) {
+    return mapper == null
+        ? db.findOne(q, Ball.class)
+        : read(db.findOne(q, org.bson.Document.class, "balls"));
   }
 
   public List<Ball> page(long since, long end) {
-    return db.find(
-        query(where("_id").gt(since).lte(end)).with(Sort.by("_id")).limit(100), Ball.class);
+    var q = query(where("_id").gt(since).lte(end)).with(Sort.by("_id")).limit(100);
+    if (mapper == null) return db.find(q, Ball.class);
+    return db.find(q, org.bson.Document.class, "balls").stream().map(this::read).toList();
   }
 
   // A ball and its post-delivery score are one atomic document. The matches
   // document is a checkpoint and also stores pause/resume between deliveries.
   public Game restore() {
     var saved = db.findById("demo", Game.class);
-    var last =
-        db.findOne(
-            query(where("_id").gte(1L)).with(Sort.by("_id").descending()).limit(1), Ball.class);
+    var last = findBall(query(where("_id").gte(1L)).with(Sort.by("_id").descending()).limit(1));
     if (last == null && saved == null) {
       // Persist the first toss once so restoring an empty match never redraws it.
       var initial = Game.fresh();

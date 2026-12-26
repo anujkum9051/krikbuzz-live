@@ -187,10 +187,9 @@ public class Picks {
     for (var p : store.db.find(query(where("points").is(null)), Pick.class)) {
       if (!seen.add(new Game.Window(p.cycle, p.innings, p.over))) continue;
       var last =
-          store.db.findOne(
+          store.findBall(
               query(where("cycle").is(p.cycle).and("innings").is(p.innings).and("over").lte(p.over))
-                  .with(Sort.by(Sort.Direction.DESC, "over", "_id")),
-              Ball.class);
+                  .with(Sort.by(Sort.Direction.DESC, "over", "_id")));
       if (last != null && (last.over() == p.over || last.state().current().done)) settle(last);
     }
   }

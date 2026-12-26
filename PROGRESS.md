@@ -1,3 +1,7 @@
+## release/compact-history • storage checkpoint
+
+Game and PackedBall hold a versioned roster and independent binary scores. Store reads both formats in Spring. Engine and Picks use the shared store. PackedBallTest passed 2/2 against disposable Mongo, mean 210.108 BSON bytes for 500 balls, mixed replay, AI update and missing checkpoint. Deployment requires approval. Roll out reader first with KB_COMPACT_WRITES=false, retire old readers, then enable for new inserts only. Roll back by disabling writes on this dual reader. Never restore a legacy-only binary against packed rows. No existing records changed. Next address response caching, simulator jitter and quota handling, then package the branch.
+
 # Branch release/compact-history • base 679af34
 
 Production unchanged. Atlas read-only sample 10,368 balls, mean 3,290 bytes, data 34,152,741 bytes and indexes 831,488 bytes. No deletion or historical rewrite approved. Next implement compact snapshots with a mixed-format reader and opt-in writes. Validate BSON size, round trips, AI patch and restart in isolated Mongo. Preserve production main. Never stage Configure-Cloud.ps1.

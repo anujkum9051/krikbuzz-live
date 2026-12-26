@@ -59,6 +59,21 @@ public class Game {
   }
 
   public static Game fresh() {
+    Game g = rosterV1();
+    var rng = java.util.concurrent.ThreadLocalRandom.current();
+    boolean home = rng.nextBoolean(), bat = rng.nextBoolean();
+    g.tossWinner = home ? g.first.team : g.second.team;
+    g.decision = bat ? "bat" : "bowl";
+    if (home != bat) {
+      Frame tmp = g.first;
+      g.first = g.second;
+      g.second = tmp;
+    }
+    return g;
+  }
+
+  // Persistent dictionary. Never edit this roster in place. Add a new codec version.
+  static Game rosterV1() {
     Game g = new Game();
     g.first.team = "Mumbai Tide";
     g.second.team = "Delhi Falcons";
@@ -74,15 +89,6 @@ public class Game {
         p.name = n;
         f.players.add(p);
       }
-    }
-    var rng = java.util.concurrent.ThreadLocalRandom.current();
-    boolean home = rng.nextBoolean(), bat = rng.nextBoolean();
-    g.tossWinner = home ? g.first.team : g.second.team;
-    g.decision = bat ? "bat" : "bowl";
-    if (home != bat) {
-      Frame tmp = g.first;
-      g.first = g.second;
-      g.second = tmp;
     }
     return g;
   }

@@ -69,7 +69,7 @@ public class Engine {
     } else if (next.first.done) next.innings = 2;
     Ball b = Cricket.play(next, Cricket.draw());
     try {
-      store.db.insert(b);
+      store.append(b);
     } catch (DataAccessException failure) {
       // A competing writer may have won _id, or the insert acknowledgement
       // may have been lost. Never retry a random outcome under a different ID.
