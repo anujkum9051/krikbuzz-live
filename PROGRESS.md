@@ -1,3 +1,7 @@
+# Branch release/compact-history • base 679af34
+
+Production unchanged. Atlas read-only sample 10,368 balls, mean 3,290 bytes, data 34,152,741 bytes and indexes 831,488 bytes. No deletion or historical rewrite approved. Next implement compact snapshots with a mixed-format reader and opt-in writes. Validate BSON size, round trips, AI patch and restart in isolated Mongo. Preserve production main. Never stage Configure-Cloud.ps1.
+
 ## Release review • 25 December 2026
 
 Use [FINAL_REVIEW.md](FINAL_REVIEW.md) for the current matrix, evidence, limitations and hosting decisions. The records below describe earlier revisions. The backend package passed 26 tests with MongoDB. Vite built successfully and the isolated browser, recovery and two-process suite passed. Production Chrome installed, entered standalone mode and relaunched offline. Current source verifies complete Groq sentences, preserves explicit fallback labels and includes a reproducible installation test. Next, check the deployed revision and run the public probes in README. Physical microphone and push testing, provider capacity and continuous hosting remain open.
