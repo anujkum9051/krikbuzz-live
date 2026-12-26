@@ -1,129 +1,317 @@
-**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The release branch has been merged into main. See RELEASE.md for current deployment settings.
+# 🏏 Krikbuzz Live
 
-# Krikbuzz Live · India AI Open Round 2
+A real-time cricket match centre featuring continuous T20 simulation, live scorecards, interactive predictions, fan chat and AI-powered cricket insights.
 
-**Submission review • 25 December 2026** — [Website](https://krikbuzz-live-sable.vercel.app) · [Backend health](https://krikbuzz-live-saka.onrender.com/api/health) · [20-minute walkthrough](WALKTHROUGH.md) · [Final evidence matrix](FINAL_REVIEW.md)
+Built for **India AI Open — Round 2**.
 
-This is a simulated T20 match. See FINAL_REVIEW.md for measured limits and separate local, provider and public tests. For Render builds exposing RENDER_GIT_COMMIT, compare the X-KB-Revision response header on /api/health to the submitted Git revision.
+[![Live Demo](https://img.shields.io/badge/Live-Demo-success)](https://krikbuzz-live-sable.vercel.app)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-green)
+![React](https://img.shields.io/badge/React-Frontend-blue)
+![MongoDB](https://img.shields.io/badge/MongoDB-Database-green)
 
-A simulated T20 match with native WebSockets, over predictions, chat and grounded cricket answers. The public landing page opens straight into the live match. The two fictional clubs are Mumbai Tide and Delhi Falcons.
+## Live Demo
 
-## Try it on this PC
+- **Application:** https://krikbuzz-live-sable.vercel.app
+- **Backend:** https://krikbuzz-live-saka.onrender.com
+- **Health Check:** https://krikbuzz-live-saka.onrender.com/api/health
 
-Open [the local preview](http://localhost:5188). If it is stopped, run **Start-Local.cmd** from the original project folder. This convenience script uses the prepared Java 21, MongoDB, frontend build and private test settings in this workspace. It needs the adjacent work directory and the ignored build files. Allow up to a minute for startup. Test accounts persist locally. Use Sign in → New here? Sign up. Select Scorecard for player details.
+## Overview
 
-For the local demo admin use desk@example.test and the random password in the private work/admin.txt file two directories above this repository. Never share that file. The shortcut prints process IDs for services it starts. To stop a shortcut-launched service verify its ID with Get-Process and use Stop-Process -Id with that ID. Stop Java before Mongo. A running Java process can lock the JAR on Windows.
+Krikbuzz Live delivers an interactive cricket viewing experience through continuously simulated T20 matches between Mumbai Tide and Delhi Falcons.
 
-## Portable setup
+Fans can follow live scores, predict upcoming overs, compete on leaderboards, participate in discussions and ask AI-powered questions grounded in actual match statistics.
 
-On a new machine with Docker Compose v2 run **./start-compose.ps1** from PowerShell. It generates an ignored .env if missing and runs docker compose up --build -d. Open http://localhost:5173. Use docker compose logs backend to troubleshoot and docker compose down to stop. Mongo data lives in a named volume. No Groq key or admin is required for fan mode. Docker is unverified on the development machine.
+All match events are simulated. The application does not depend on external live cricket feeds.
 
-For a manual development environment use Java 21, Maven 3.9, Node 24 and MongoDB 8 on localhost:27017. Set process variables from backend/.env.example in your shell or IDE. Spring does not automatically load the example. JWT_SECRET must be a new high-entropy value. A PowerShell example for a temporary development session follows.
+## Features
 
-~~~powershell
-$env:JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-mvn -f backend/pom.xml package
-java -jar backend/target/krikbuzz-live.jar
-~~~
+### Live Match Centre
 
-In a second terminal run npm ci then npm run dev in frontend. Use http://localhost:5173 and check http://localhost:8080/api/health. For production output run npm run build. Use an exact FRONTEND_URL origin, without a trailing slash. VITE_API_URL is compiled at build time. For the prepared preview the ports are 5188 and 8088 and Mongo uses 27189. Rebuilding for different ports changes the preview.
+- Continuous T20 match simulation
+- Real-time ball-by-ball updates
+- Detailed batting and bowling scorecards
+- Runs, wickets, overs and run-rate calculations
+- Automatic innings and match transitions
+- Persistent delivery history
 
-## API reference
+### Real-Time Communication
 
-Use JSON bodies and Bearer authorization on writes other than auth. Public reads do not need a token. All times in event payloads are epoch milliseconds. The only match id is demo. The match prefix below is /api/matches/demo.
+- Native WebSocket connections
+- Sequence-based event ordering
+- Automatic reconnection
+- Missed-delivery replay
+- Duplicate-event prevention
+- Live scoreboard and leaderboard synchronization
 
-| Method and route | Input and output |
+### Predictions and Leaderboard
+
+Fans predict the number of runs scored in the next over.
+
+| Prediction bucket | Runs |
 |---|---|
-| GET /api/health | `{"status":"ok"}` |
-| POST /api/auth/signup | name, email, password → token and user with id, name, email, role |
-| POST /api/auth/login | email, password → same envelope |
-| GET /api/matches | matches array with cycle, seq, innings, first, second, target, paused and result |
-| GET /balls?since=0 under match | balls array after exclusive cursor, all deliveries through the captured latest sequence, streamed in internal pages of 100. Use a recent cursor for small reads. |
-| WS /ws?matchId=demo&since=0 | replay then live JSON. Ball fields include type=ball, seq, matchId, cycle, innings, over, label, outcome, batter, bowler, runs, timestamp, commentary, source and state. Other types are ping, control, commentary, leaderboard, summary and chat. |
-| POST /predictions under match | innings, over as integers, optional cycle (recommended) and bucket as 0-5, 6-10 or 11+. Returns pick. |
-| GET /leaderboard under match | top 50 array of _id, name, points |
-| GET or POST /chat under match | recent 50 messages or send `{"text":"..."}` (legacy `message` also supported) of up to 280 characters. Returns saved message. |
-| POST /ask under match | question string of up to 300 characters → answer and source |
-| GET /summaries?cycle=1 under match | stored innings highlights |
-| POST /simulate under match | admin action pause, resume or step. Empty body steps once. Returns snapshot. |
+| Low | 0–5 |
+| Medium | 6–10 |
+| High | 11+ |
 
-400 indicates bad input, 401 missing or invalid credentials, 403 insufficient role, 409 duplicate or locked prediction or existing email, 422 abusive message, 429 excessive messages. See tests/live.mjs for working requests.
+| Prediction result | Points |
+|---|---:|
+| Correct bucket | 10 |
+| Adjacent bucket | 3 |
+| Incorrect extreme | 0 |
 
-## Release architecture
+Predictions are locked when the target over begins. Each fan can submit one prediction per eligible over.
+
+### AI Integration
+
+Powered by Groq:
+
+- Context-aware cricket commentary
+- Grounded match Q&A
+- AI-assisted chat moderation
+- Innings summaries
+- Commentary validation against actual delivery outcomes
+- Clearly identified factual fallback responses
+
+### Authentication and Security
+
+- User registration and login
+- JWT-based authentication
+- Fan and administrator roles
+- Server-side authorization
+- Persistent session management
+- Secure session cookies
+- Input validation and chat rate limiting
+- Environment-based secret management
+
+### Additional Features
+
+- Progressive Web App support
+- Offline application launch
+- Voice-based match questions
+- Wicket push notifications
+- Responsive mobile and desktop layouts
+- Compact MongoDB delivery storage
+- Redis broadcasting integration
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS |
+| Backend | Java 21, Spring Boot |
+| Database | MongoDB |
+| Real-time communication | Native WebSockets |
+| Authentication | JWT |
+| AI provider | Groq |
+| Distributed messaging | Redis |
+| Build tools | Maven, npm |
+| Containerization | Docker |
+| Frontend hosting | Vercel |
+| Backend hosting | Render |
+| Database hosting | MongoDB Atlas |
+
+## System Architecture
 
 ```mermaid
-flowchart LR
-  A[React / Vite / Tailwind on Vercel] -->|Bearer REST| B[Spring Boot 3.5 / Java 21 on Render]
-  A <-->|Native WebSocket| H[Hub]
-  B --> E[DeliveryClock and Engine]
-  E -->|Atomic ball and score| M[(MongoDB)]
-  E -->|After insert| H
-  E --> P[Prediction settlement worker]
-  P --> M
-  E --> G[Groq workers]
-  G --> H
-  B --> M
+flowchart TD
+    A[React Frontend] -->|REST API| B[Spring Boot Backend]
+    A <-->|WebSocket| C[Real-Time Hub]
+    B --> D[Cricket Simulation Engine]
+    D --> E[(MongoDB)]
+    D --> C
+    D --> F[Prediction Engine]
+    F --> E
+    F --> C
+    D --> G[Groq AI Integration]
+    G --> C
+    B --> H[Authentication and Chat]
+    H --> E
 ```
 
-The match snapshot includes the prediction window and score cursor. History loads independently. WebSocket replay starts after the accepted cursor. Registration and the replay boundary share the engine lock. The single writer drains the persisted prefix before queued live frames. The client rejects gaps and duplicates, checks liveness and backs off from 0.5 to 8 seconds. Replayed scores can render together. Only real simulated events update the score.
+The backend generates cricket deliveries, persists events and broadcasts updates to connected clients. Sequence numbers support ordered event processing and reconnect recovery.
 
-GET /api/matches/demo/predictions requires Bearer auth and returns the fan's last 40 predictions, window and seq. Only the next unstarted over is eligible. A leading wide or no-ball closes the window. For the three ordered buckets a correct pick earns **10**, an adjacent one **3**, and the other extreme **0**. A started partial over uses actual runs with extras. Unplayed overs are void for zero and excluded from the standings. Prior settled records keep their original awards. Unique inserts and conditional updates on null points prevent duplicate credit. Match resets do not reset seq. An automatic cycle starts on its first delivery, so its first visible open target is over 2.
+AI processing operates asynchronously, allowing the simulator to continue without waiting for provider responses.
 
-Sessions use 15-minute access tokens and a 30-day opaque HttpOnly Secure partitioned cookie. POST /api/auth/refresh and /api/auth/logout require the cookie and X-KB-Session header with value 1. Logout revokes the session. Clients predating this change must sign in once. Browsers blocking partitioned cross-site cookies may need a same-site deployment. Only access tokens reside in sessionStorage. Never put secrets in frontend variables.
+Compact delivery storage reduces repeated data while preserving match history and API compatibility.
 
-Groq selects verified Java fact keys for questions and recaps. Stored names, scores and results supply the text. Three-key innings recaps fall back to deterministic facts. Rate limiting and timeouts can yield local moderation and cached or factual commentary. User messages can be sent to Groq. Do not include secrets. The quota cannot guarantee fresh provider output for every delivery.
+## API Reference
 
-### Commentary and source attribution
+### Authentication
 
-The backend queues up to three real outcomes, flushing at six seconds or innings end. It sends sequence numbers and outcome descriptions to Groq. The prompt uses aliases Ravi and Dev for the batter and bowler. The server validates role order, wording and outcome before expanding player names. Only accepted model sentences carry `groq-line`. A delivery starts with the existing deterministic line and retains it during outages, exhausted quotas or invalid output. The label `groq` on older balls means a model-selected opening. Existing records are unchanged. Run tests/provider.mjs with a local MongoDB and a privately supplied key to check provider availability. Do not use the provider test against the live database.
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/signup` | Register a fan |
+| POST | `/api/auth/login` | Authenticate a user |
+| POST | `/api/auth/refresh` | Refresh session |
+| POST | `/api/auth/logout` | End session |
 
-## Deployment and repeatable checks
+### Match and Fan Features
 
-Keep Render rooted at backend with its Dockerfile and Vercel at frontend with Vite. Configure MONGODB_URI, JWT_SECRET, FRONTEND_URL and optional ADMIN_EMAIL, ADMIN_PASSWORD, GROQ_API_KEY, GROQ_MODEL, GROQ_RPM, GROQ_RPD, VAPID_JWK and VAPID_CONTACT only on the backend. PORT is supplied by Render. TICK_MS defaults to 2750. FIRST_TICK_MS and ACCESS_SECONDS override initial delay and token lifetime. VITE_API_URL is the HTTPS backend origin. Verify the exact frontend origin, HTTPS and WSS. Free Render can sleep after idle periods. See [Render free limitations](https://render.com/docs/free). Do not run another dev writer on Atlas.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Backend health |
+| GET | `/api/matches` | Match information |
+| GET | `/api/matches/demo/balls?since=0` | Delivery history |
+| GET | `/api/matches/demo/predictions` | Fan predictions |
+| POST | `/api/matches/demo/predictions` | Submit prediction |
+| GET | `/api/matches/demo/leaderboard` | Leaderboard |
+| GET | `/api/matches/demo/chat` | Recent messages |
+| POST | `/api/matches/demo/chat` | Send message |
+| POST | `/api/matches/demo/ask` | Ask a match question |
+| GET | `/api/matches/demo/summaries` | Innings summaries |
+| POST | `/api/matches/demo/simulate` | Admin simulation control |
 
-With local MongoDB on port 27017, Chrome, Node 24 and Java 21 installed, run these from the root. Use a dedicated test database server. In PowerShell on Windows use npm.cmd when script execution is restricted.
+### WebSocket
 
-```powershell
-mvn -f backend/pom.xml "-Drecovery.mongoPort=27017" package
-npm --prefix tests ci
-npm --prefix frontend ci
-$env:VITE_API_URL='http://127.0.0.1:18085'
-npm --prefix frontend run build
-npm --prefix frontend run preview -- --port 5196 --strictPort
-# In another terminal at the repository root
-node tests/isolated.mjs
-# Public read-only benchmark, run once with owner authorization
-$env:TEST_URL='https://krikbuzz-live-saka.onrender.com'
-$env:SOAK_SECONDS='605'
-node tests/fanout.mjs
-node tests/production.mjs
-# Optional disposable Chrome profile install test
-node tests/install.mjs
+```text
+/ws?matchId=demo&since=<sequence>
 ```
 
-The latest Maven run passed all 26 tests with a local MongoDB. See FINAL_REVIEW.md for the current evidence and previous public timing failures. The earlier provider test verified a Groq-selected opening, a grounded run-rate response, moderation and a three-highlight recap. The initial production baseline received 600/600 frames, p95 282 ms and maximum 2366 ms. See [test evidence](TEST_RESULTS.md) for version-specific measurements. Two JVMs can share the Mongo clock and tail the durable log. Side events are local to each process. Redis, horizontal fan-out and guaranteed uptime remain outside the measured deployment.
+The WebSocket connection supports live deliveries, commentary, chat, leaderboard updates and replay of missed events.
 
-## Assumptions awaiting official confirmation
+Protected endpoints require authentication.
 
-No official attachment was available. The JSON envelopes, field names, auth on Ask, public reads, simulation commands and pagination follow the supplied brief plus local design choices. All signed-in accounts can participate. The leaderboard is cumulative across cycles. A started partial final over is scored using actual runs including extras. No points for unplayed overs. The first delivery locks even when illegal. The public id and sequence persist across cycles. Match result is shown for one interval. A fresh match starts immediately on the next tick. Check the signed-in deadline immediately. Public rules list December 26, 11:59 PM.
+## Local Development
 
-See [architecture](ARCHITECTURE.md), [deployment](DEPLOYMENT.md), [walkthrough](WALKTHROUGH.md), [test evidence](TEST_RESULTS.md), [requirements](REQUIREMENTS_CHECKLIST.md) and [handoff](PROGRESS.md).
+### Prerequisites
 
+- Java 21
+- Maven 3.9+
+- Node.js 24
+- MongoDB
+- Git
 
+### 1. Clone the repository
 
-## Audit update
+```bash
+git clone https://github.com/anujkum9051/krikbuzz-live.git
+cd krikbuzz-live
+```
 
-Start with the [verified requirement matrix](REQUIREMENTS_CHECKLIST.md) and [test record](TEST_RESULTS.md). Local verification and cloud verification are separate. Run the commands from this folder. The original Windows shortcut needs this workspace's existing tools and private settings. On a fresh checkout use the portable instructions above.
+### 2. Configure the backend
 
-| Task | Entry point |
+Use `backend/.env.example` as a reference and configure the required environment variables in your shell or IDE.
+
+| Variable | Purpose |
 |---|---|
-| Set up free accounts and hosting | [Click-by-click guide](DEPLOYMENT.md#click-by-click-setup-for-a-beginner) |
-| Save test credentials locally | Open Configure-Cloud.cmd and fill the three masked fields on Windows |
-| Check Atlas krikbuzz only when no simulator is running | .\Verify-Cloud.ps1 Atlas |
-| Test the real provider against synthetic data | .\Verify-Cloud.ps1 Groq |
-| Check public contract and authorization | Set TEST_URL to the backend origin, then node tests/public.mjs |
-| Enable optional wicket pushes | On Windows use Prepare-Push.ps1 and configure VAPID_JWK and VAPID_CONTACT on the backend |
-| Continuous integration | .github/workflows/verify.yml with isolated MongoDB |
+| `MONGODB_URI` | MongoDB connection |
+| `JWT_SECRET` | Authentication signing secret |
+| `FRONTEND_URL` | Allowed frontend origin |
+| `GROQ_API_KEY` | AI provider access |
+| `GROQ_MODEL` | AI model configuration |
+| `ADMIN_EMAIL` | Administrator account |
+| `ADMIN_PASSWORD` | Administrator password |
+| `VAPID_JWK` | Push notification configuration |
+| `VAPID_CONTACT` | Push notification contact |
 
-Additional public GET /api/matches/demo/wickets returns publicKey. An empty key means alerts are disabled. Authenticated POST on the same path accepts endpoint and enabled and returns enabled. The browser handles permission and subscription. Do not commit .private or publish credentials. The production frontend never needs the Groq key or MongoDB URI.
+AI, administrator and push notification configuration are optional for basic fan-mode development.
 
+Never commit credentials or expose backend secrets through frontend environment variables.
+
+### 3. Start the backend
+
+```bash
+mvn -f backend/pom.xml spring-boot:run
+```
+
+Backend URL:
+
+```text
+http://localhost:8080
+```
+
+### 4. Start the frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend URL:
+
+```text
+http://localhost:5173
+```
+
+Configure `VITE_API_URL` with the appropriate backend origin.
+
+### 5. Production build
+
+```bash
+npm run build
+```
+
+## Docker Setup
+
+Docker Compose configuration is provided for portable development.
+
+```bash
+docker compose up --build -d
+```
+
+To stop the services:
+
+```bash
+docker compose down
+```
+
+## Deployment
+
+The application uses the following cloud infrastructure:
+
+- **Vercel:** React frontend
+- **Render:** Spring Boot backend
+- **MongoDB Atlas:** Persistent database
+- **Groq:** AI services
+
+Deployment configuration and environment variables are documented in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Testing and Quality Assurance
+
+The project includes backend unit tests, integration checks, WebSocket performance tests and frontend build verification.
+
+Previous verification results include:
+
+- 26 passing Java tests
+- Successful frontend production build
+- 50 simultaneous WebSocket clients
+- 10,800 received messages with no missing or duplicate messages
+- Ordered reconnect replay verification
+- Authentication and prediction verification
+- PWA installation and offline launch verification
+
+These results relate to the tested application revisions. Detailed measurements and release-specific verification are available in the project documentation.
+
+## Operational Considerations
+
+- Free-tier backend hosting may experience cold starts.
+- AI provider quotas may limit fresh commentary generation.
+- Factual fallback commentary maintains match updates when AI services are unavailable.
+- Strict delivery timing and WebSocket latency are not guaranteed under all hosting conditions.
+- Redis integration requires a configured Redis service for distributed deployment.
+- Push notifications and voice recognition depend on browser and device permissions.
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Architecture](ARCHITECTURE.md) | Technical system design |
+| [Deployment](DEPLOYMENT.md) | Hosting and configuration |
+| [Walkthrough](WALKTHROUGH.md) | Project demonstration |
+| [Test Results](TEST_RESULTS.md) | Verification evidence |
+| [Requirements](REQUIREMENTS_CHECKLIST.md) | Competition requirements |
+| [Release Notes](RELEASE.md) | Current release information |
+
+## Developer
+
+**Anuj Kumar**
+
+Full Stack Developer
+
+GitHub: [anujkum9051](https://github.com/anujkum9051)
+
+---
+
+Built for India AI Open with Java, Spring Boot, React, MongoDB and Groq AI.
