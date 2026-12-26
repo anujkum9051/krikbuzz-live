@@ -1,3 +1,7 @@
+## release/compact-history • quota and clock checkpoint
+
+Budget now reserves real calls through one Mongo ai_quota document with revision checks, rolling caps and shared Retry-After. SharedBudgetTest passed with two clients and a restart on disposable Mongo. Engine and DeliveryClock instrument slow stages and retry an early lease check within the owner's grace period. The interval remains 2750 ms. Compiled, no new latency claim. Next add optional Redis and target its relay behavior.
+
 ## release/compact-history • storage checkpoint
 
 Game and PackedBall hold a versioned roster and independent binary scores. Store reads both formats in Spring. Engine and Picks use the shared store. PackedBallTest passed 2/2 against disposable Mongo, mean 210.108 BSON bytes for 500 balls, mixed replay, AI update and missing checkpoint. Deployment requires approval. Roll out reader first with KB_COMPACT_WRITES=false, retire old readers, then enable for new inserts only. Roll back by disabling writes on this dual reader. Never restore a legacy-only binary against packed rows. No existing records changed. Next address response caching, simulator jitter and quota handling, then package the branch.

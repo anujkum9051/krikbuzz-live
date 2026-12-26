@@ -68,6 +68,7 @@ public class Engine {
       next.paused = game.paused;
     } else if (next.first.done) next.innings = 2;
     Ball b = Cricket.play(next, Cricket.draw());
+    long start=System.nanoTime();
     try {
       store.append(b);
     } catch (DataAccessException failure) {
@@ -81,12 +82,17 @@ public class Engine {
       return;
     }
     game = next;
+    long committedAt=System.nanoTime();
     try {
       // An acknowledged immutable ball includes the full score. Do not wait on
       // a redundant checkpoint round trip before notifying the socket queues.
       bus.publishEvent(b);
     } finally {
+      long queuedAt=System.nanoTime();
       store.checkpoint(next);
+      long done=System.nanoTime();
+      if(done-start>200_000_000L)org.slf4j.LoggerFactory.getLogger(Engine.class).warn(
+        "Slow delivery seq={} insertMs={} publishMs={} checkpointMs={}",b.seq(),(committedAt-start)/1000000,(queuedAt-committedAt)/1000000,(done-queuedAt)/1000000);
     }
   }
 }
