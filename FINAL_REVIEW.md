@@ -1,3 +1,5 @@
+**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The compact branch is pending approval.
+
 # Krikbuzz Live submission review • 25 December 2026
 
 [Public simulated match](https://krikbuzz-live-sable.vercel.app) · [Backend](https://krikbuzz-live-saka.onrender.com/api/health) · [Source](https://github.com/anujkum9051/krikbuzz-live) · [Demo script](WALKTHROUGH.md)

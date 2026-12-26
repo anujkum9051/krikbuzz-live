@@ -1,3 +1,5 @@
+**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The compact branch is pending approval.
+
 # How the live match works
 
 A MongoDB server-time deadline selects a writer per tick. Standbys follow the durable delivery log. React reads public match data and signs authenticated writes with a bearer token. MongoDB stores all durable state. The browser connects directly to the backend for REST and native WebSockets. No cricket data provider is involved.

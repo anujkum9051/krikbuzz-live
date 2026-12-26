@@ -1,3 +1,5 @@
+**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The compact branch is pending approval.
+
 # Krikbuzz Live · India AI Open Round 2
 
 **Submission review • 25 December 2026** — [Website](https://krikbuzz-live-sable.vercel.app) · [Backend health](https://krikbuzz-live-saka.onrender.com/api/health) · [20-minute walkthrough](WALKTHROUGH.md) · [Final evidence matrix](FINAL_REVIEW.md)
@@ -103,7 +105,7 @@ The latest Maven run passed all 26 tests with a local MongoDB. See FINAL_REVIEW.
 
 ## Assumptions awaiting official confirmation
 
-No official attachment was available. The JSON envelopes, field names, auth on Ask, public reads, simulation commands and pagination follow the supplied brief plus local design choices. All signed-in accounts can participate. The leaderboard is cumulative across cycles. A started partial final over is scored using actual runs including extras. No points for unplayed overs. The first delivery locks even when illegal. The public id and sequence persist across cycles. Match result is shown for one interval. A fresh match starts immediately on the next tick. Deadline supplied as December 27, 2026 at 11:59 PM IST, subject to organizer confirmation.
+No official attachment was available. The JSON envelopes, field names, auth on Ask, public reads, simulation commands and pagination follow the supplied brief plus local design choices. All signed-in accounts can participate. The leaderboard is cumulative across cycles. A started partial final over is scored using actual runs including extras. No points for unplayed overs. The first delivery locks even when illegal. The public id and sequence persist across cycles. Match result is shown for one interval. A fresh match starts immediately on the next tick. Check the signed-in deadline immediately. Public rules list December 26, 11:59 PM.
 
 See [architecture](ARCHITECTURE.md), [deployment](DEPLOYMENT.md), [walkthrough](WALKTHROUGH.md), [test evidence](TEST_RESULTS.md), [requirements](REQUIREMENTS_CHECKLIST.md) and [handoff](PROGRESS.md).
 
@@ -120,7 +122,7 @@ Start with the [verified requirement matrix](REQUIREMENTS_CHECKLIST.md) and [tes
 | Check Atlas krikbuzz only when no simulator is running | .\Verify-Cloud.ps1 Atlas |
 | Test the real provider against synthetic data | .\Verify-Cloud.ps1 Groq |
 | Check public contract and authorization | Set TEST_URL to the backend origin, then node tests/public.mjs |
-| Enable optional wicket pushes | node tests/create-push-key.mjs and configure VAPID_JWK and VAPID_CONTACT on the backend |
+| Enable optional wicket pushes | On Windows use Prepare-Push.ps1 and configure VAPID_JWK and VAPID_CONTACT on the backend |
 | Continuous integration | .github/workflows/verify.yml with isolated MongoDB |
 
 Additional public GET /api/matches/demo/wickets returns publicKey. An empty key means alerts are disabled. Authenticated POST on the same path accepts endpoint and enabled and returns enabled. The browser handles permission and subscription. Do not commit .private or publish credentials. The production frontend never needs the Groq key or MongoDB URI.

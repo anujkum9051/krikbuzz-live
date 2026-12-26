@@ -1,3 +1,5 @@
+**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The compact branch is pending approval.
+
 # Deployment runbook
 
 ## Current deployment

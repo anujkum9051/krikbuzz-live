@@ -1,3 +1,9 @@
+## Current handoff • release/compact-history • 26 Dec
+
+Production and origin/main stay at 679af34. Code commits 9fc32f4 storage, 4fed117 quota/clock, 99ec3c3 Redis and encrypted push preparation, c22bc96 winner packing. Final documentation covers README, WALKTHROUGH, RELEASE, architecture, deployment, matrix and test notes. Example settings only. No frontend, production secret or hosting changes. No public branch push because automatic preview deployment is not approved. Never stage Configure-Cloud.ps1 or .private.
+
+Next obtain owner approval before publication/merge/deployment. Follow RELEASE.md. Recheck Atlas consumption, back up privately, deploy dual readers first, retire old instances, then enable KB_COMPACT_WRITES only with write approval. Roll back by disabling compact writes on the same reader. Real Redis, Render VAPID configuration, device receipt, speech, strict live timing, full provider quota and always-on uptime remain open. Do not repeat prior validation unless relevant code changes.
+
 ## release/compact-history • final storage measurement
 
 PackedBall encodes repeated winner phrases as team, margin and unit. PackedBallTest#mixedReplayAndLostCheckpoint passed after the change. Mean 192.334 bytes over 500 compact rows with previous results present. tests/capacity.mjs projects 323.06 MB including a 25 MB allowance, 35.39% remaining if enabled immediately. Next preserve a Git bundle and release report, obtain owner approval for rollout.
