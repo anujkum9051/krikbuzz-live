@@ -1,3 +1,7 @@
+## release/compact-history • final storage measurement
+
+PackedBall encodes repeated winner phrases as team, margin and unit. PackedBallTest#mixedReplayAndLostCheckpoint passed after the change. Mean 192.334 bytes over 500 compact rows with previous results present. tests/capacity.mjs projects 323.06 MB including a 25 MB allowance, 35.39% remaining if enabled immediately. Next preserve a Git bundle and release report, obtain owner approval for rollout.
+
 ## release/compact-history • relay and push checkpoint
 
 Hub and RedisFeed use optional Jedis transport. RelayTest rejected raw balls and invalid remote plaintext configuration. An initial TCP emulator run failed because its Windows socket blocked pub/sub. With a nonblocking Windows test socket the loopback test passed. tests/relay.mjs passed with two Spring JVMs, real disposable MongoDB, a Redis protocol emulator and separate sockets. Four identical deliveries and both chat directions were checked. No real Redis server or production rollout claimed. Prepare-Push.ps1 generated and checked a private Windows DPAPI key, ignored by Git. Render secrets still require approval. Next finalize release files and migration/rollback instructions.

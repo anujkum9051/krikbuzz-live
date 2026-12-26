@@ -11,6 +11,11 @@ final class PackedBall {
   private static final List<String> CODES = List.of("0", "1", "2", "3", "4", "6", "W", "Wd", "Nb");
   private static final Game ROSTER = Game.rosterV1();
 
+  // The previous result repeats on every delivery. Encode only exact known phrases.
+  private static final java.util.regex.Pattern WIN =
+      java.util.regex.Pattern.compile(
+          "(Mumbai Tide|Delhi Falcons) won by ([1-9][0-9]{0,6}) (runs|wickets)");
+
   static Document encode(Ball b) {
     try {
       var g = b.state();
@@ -24,8 +29,16 @@ final class PackedBall {
               | (!g.result.isEmpty() ? 8 : 0)
               | (g.first.team.equals(g.tossWinner) ? 16 : 0)
               | ("bat".equals(g.decision) ? 32 : 0);
-      w.writeByte(flags);
-      if (g.previousResult != null) w.writeUTF(g.previousResult);
+      var win = WIN.matcher(Objects.toString(g.previousResult, ""));
+      boolean known = win.matches();
+      w.writeByte(flags | (known ? 64 : 0));
+      if (known) {
+        put(
+            w,
+            Integer.parseInt(win.group(2)) * 4
+                + (win.group(1).equals(ROSTER.second.team) ? 2 : 0)
+                + (win.group(3).equals("runs") ? 1 : 0));
+      } else if (g.previousResult != null) w.writeUTF(g.previousResult);
       if (!g.result.isEmpty()) w.writeUTF(g.result);
       put(w, g.target);
       for (var f : List.of(g.first, g.second)) {
@@ -111,7 +124,14 @@ final class PackedBall {
       g.cycle = row.getLong("cycle");
       g.innings = row.getInteger("innings");
       g.paused = (flags & 2) != 0;
-      if ((flags & 4) != 0) g.previousResult = r.readUTF();
+      if ((flags & 64) != 0) {
+        int win = get(r);
+        g.previousResult =
+            ((win & 2) == 0 ? ROSTER.first.team : ROSTER.second.team)
+                + " won by "
+                + (win >>> 2)
+                + ((win & 1) == 1 ? " runs" : " wickets");
+      } else if ((flags & 4) != 0) g.previousResult = r.readUTF();
       if ((flags & 8) != 0) g.result = r.readUTF();
       g.tossWinner = (flags & 16) != 0 ? g.first.team : g.second.team;
       g.decision = (flags & 32) != 0 ? "bat" : "bowl";

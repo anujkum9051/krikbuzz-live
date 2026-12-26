@@ -46,6 +46,7 @@ class PackedBallTest {
       var old = new Store(db, json, false);
       var store = new Store(db, json, true);
       var g = old.restore();
+      g.previousResult = "Mumbai Tide won by 114 runs";
       var first = Cricket.play(g, "Wd");
       old.append(first);
       var expected = json.valueToTree(first);
