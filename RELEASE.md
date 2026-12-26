@@ -1,6 +1,6 @@
 # Krikbuzz Live • December 26 release decision
 
-Branch **release/compact-history**. The last confirmed deployment and main are [679af34](https://github.com/anujkum9051/krikbuzz-live/commit/679af341f4f7cc1704b706101ff2ed740d9dceec). This branch has no production verification. No cloud settings were changed. The new code is backend only.
+The release branch is merged. Render verified reader 272b066 with consecutive deliveries 10458 through 10463. The second image enables compact writes and managed push. Check X-KB-Revision on /api/health for the running commit. Older matrix entries describe the baseline.
 
 [AccioJob rules](https://acciojob.com/aiopen/rules) list December 26 at 11:59 PM for submission and January 31 for link availability. Confirm the signed-in brief. It was not available here. Prepare the repository, live link and three lines below. The 15–20 minute AI walkthrough requires a camera and microphone and allows one attempt.
 
@@ -11,6 +11,12 @@ Fans predict upcoming overs, earn points, follow the leaderboard and chat during
 Groq helps generate commentary, moderate chat and answer questions using verified score data, with labeled fallbacks when unavailable.
 
 [Repository](https://github.com/anujkum9051/krikbuzz-live) · [Live website](https://krikbuzz-live-sable.vercel.app) · [Backend](https://krikbuzz-live-saka.onrender.com/api/health) · [Walkthrough](WALKTHROUGH.md)
+
+## Production controls
+
+Docker defaults KB_COMPACT_WRITES and KB_MANAGED_PUSH to true. The application outside Docker defaults both to false. To stop compact writes set KB_COMPACT_WRITES=false and redeploy with the dual reader. Emergency revision 272b066 supports mixed data. Do not deploy 679af34 after the first compact insert.
+
+An explicit VAPID_JWK takes precedence. Otherwise managed mode generates a server key once and persists an encrypted identity in push_identity using Spring Security stronger encryption with a random salt and VAPID_WRAP_SECRET or the stable JWT_SECRET when absent. Preserve this wrapping secret before rotating credentials. Decryption failure disables push without replacing the key. The HTTPS contact defaults to the maintainer's GitHub profile. Override with VAPID_CONTACT if needed. The isolated PushIdentityTest verified signing, persistence and wrong-secret rejection. The earlier Windows staging key is unrelated. Do not switch keys on active subscribers.
 
 ## Readiness matrix
 
@@ -42,7 +48,7 @@ Run `node tests/capacity.mjs`. Optional inputs in order are data bytes, index by
 3. After explicit production write approval, set KB_COMPACT_WRITES=true in Render. Keep TICK_MS unchanged. Record the last old sequence. Compare replay either side, verify compact BSON, verify a restart and recheck the forecast. Legacy documents migrate by coexistence, with no backfill or delete.
 4. Roll back compact writes by setting KB_COMPACT_WRITES=false on the same dual-reader release. It still reads compact rows. Before the first compact insert only, the old binary can be redeployed directly. After any compact insert, never point legacy-only code at the mixed database. Keep the dual reader, or restore a separate expanded database and verify every record before an approved switch.
 5. KB_REDIS_URL is optional. Leave unset on Render. Use a private authenticated rediss URL remotely and a distinct KB_REDIS_CHANNEL for each environment. Only loopback accepts plaintext. A peer loads the authoritative Mongo head on a hint. Transient chat, commentary and leaderboard events can be lost during Redis outages. Reload via HTTP. Unset the URL to disable. Test real Redis with `mvn -f backend/pom.xml -Drelay.port=6379 -Dtest=RelayTest test`, then `node tests/relay.mjs` with a local MongoDB, Redis and packaged jar. Test ports are MONGO_PORT and RELAY_PORT. No paid Redis is required for one server.
-6. Keep VAPID_JWK and VAPID_CONTACT on Render only. Reuse the existing private key if the service previously had one. Otherwise the new .private/vapid.dpapi belongs to the current Windows account. Prepare-Push.ps1 validates it without printing. After approval transfer the decrypted JWK privately and provide a mailto contact. Never paste secrets into chat. Check the public key endpoint, subscribe on a real phone, background it, verify a single wicket alert, tap through, then unsubscribe and confirm silence.
+6. Keep the original managed key. Test an opted-in phone, a wicket, notification click and unsubscribe. Do not substitute the unrelated Windows staging key.
 7. Keep JWT_SECRET stable, exact FRONTEND_URL and HTTPS. No browser keys. Verify replacement of any exposed historical credentials. Groq quota reservations share one ai_quota document with revision checks. The ledger begins empty, so verify remaining account quota at rollout. Provider enforcement still applies. [Groq](https://console.groq.com/docs/rate-limits) lists 100 requests/day for openai/gpt-oss-20b. The default commentary share allows 33 batches/day. Three balls per batch at 2750 ms requires about 10,473 requests/day before moderation or Q&A. Request higher limits or evaluate a separately authorized always-on local model. Never mislabel fallback.
 8. [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes and shares 750 hours/month. No artificial keepalive. For dependable operation choose an approved always-on instance or an existing continuously powered server with HTTPS, WSS, monitoring and backup connectivity. Nothing was purchased. Confirm final link reachability through January 31.
 

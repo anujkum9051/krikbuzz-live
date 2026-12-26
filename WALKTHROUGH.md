@@ -1,4 +1,4 @@
-**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The compact branch is pending approval.
+**December 26 branch update** — [Current checklist, submission text, storage forecast and rollout](RELEASE.md). Earlier results below refer to the deployed baseline. The release branch has been merged into main. See RELEASE.md for current deployment settings.
 
 During minutes 2–6, show Store.append and PackedBall. Explain one independent snapshot, the JSON round-trip guard, preserved sequence and mixed-reader rollback. At minutes 12–14, show the shared quota reservation and how you verified model output. At minutes 16–20, separate measured production failures from branch tests. Explain honestly how Codex assisted with design, code, diagnosis and testing, where you reviewed it, and the role of Groq during a match. Use your own words. The official walkthrough is a single attempt with camera and microphone.
 

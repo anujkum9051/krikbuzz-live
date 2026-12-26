@@ -1,3 +1,7 @@
+## Approved rollout on main, December 26
+
+Pushed the release branch and merged 272b066. Render served the dual reader and advanced during replay of 10458–10463. Verified a private Windows-encrypted export of eight collections before enabling writes. It is a live BSON export, not a transactional snapshot. Never distribute .private. Dockerfile, Wickets and PushIdentity now enable compact writes and encrypted server-managed VAPID. Local PushIdentityTest passed. Verify final revision, mixed replay, public key and live socket. Emergency rollback to 272b066. No UI change. Physical device receipt and provider capacity remain open. Older entries follow.
+
 ## Current handoff • release/compact-history • 26 Dec
 
 Production and origin/main stay at 679af34. Code commits 9fc32f4 storage, 4fed117 quota/clock, 99ec3c3 Redis and encrypted push preparation, c22bc96 winner packing. Final documentation covers README, WALKTHROUGH, RELEASE, architecture, deployment, matrix and test notes. Example settings only. No frontend, production secret or hosting changes. No public branch push because automatic preview deployment is not approved. Never stage Configure-Cloud.ps1 or .private.
